@@ -26,9 +26,9 @@ import { handoff, investigate, takeHandoff } from '../handoff.ts';
 import { chip, definitionList, section, LEVEL_COLOR } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
-const LEVEL_FILL: Record<VolLevel, string> = { low: 'rgba(31, 95, 168, 0.07)', normal: 'rgba(60, 58, 50, 0.08)', high: 'rgba(176, 106, 0, 0.07)', extreme: 'rgba(200, 56, 45, 0.1)' };
+const LEVEL_FILL: Record<VolLevel, string> = { low: 'rgba(26, 47, 214, 0.07)', normal: 'rgba(20, 20, 15, 0.08)', high: 'rgba(168, 116, 0, 0.07)', extreme: 'rgba(224, 64, 28, 0.1)' };
 const LEVEL_SHORT: Record<VolLevel, string> = { low: 'LOW', normal: 'NORM', high: 'HIGH', extreme: 'EXT' };
-const DIRECTION_COLOR: Record<VolDirection, string> = { expanding: '#c8382d', contracting: '#1f5fa8', stable: '#6f6d66' };
+const DIRECTION_COLOR: Record<VolDirection, string> = { expanding: '#e0401c', contracting: '#1a2fd6', stable: '#6b6654' };
 const TABS = [
   ['regime', 'Regime'],
   ['matches', 'Matches'],
@@ -157,13 +157,13 @@ export const volatilityDestination: WorkspaceDestination = {
       const key = `${m.revision}|${m.stats.total}|${selectedRegime}|${selectedMatch}`;
       ws.chart.setStudy({
         label: `${measure.label} · ${c.window} candles · % per candle`,
-        color: '#6b4fbb',
+        color: '#a0237a',
         values: m.series(),
         bands: th
           ? [
-              { value: th.extreme, label: 'extreme', color: 'rgba(200, 56, 45, 0.65)' },
-              { value: th.high, label: 'high', color: 'rgba(176, 106, 0, 0.6)' },
-              { value: th.low, label: 'low', color: 'rgba(31, 95, 168, 0.6)' },
+              { value: th.extreme, label: 'extreme', color: 'rgba(224, 64, 28, 0.65)' },
+              { value: th.high, label: 'high', color: 'rgba(168, 116, 0, 0.6)' },
+              { value: th.low, label: 'low', color: 'rgba(26, 47, 214, 0.6)' },
             ]
           : [],
         format: (v) => `${v.toFixed(3)}%`,
@@ -175,7 +175,7 @@ export const volatilityDestination: WorkspaceDestination = {
         .filter((r) => r.level !== 'normal' || r.id === selectedRegime)
         .map((r) => ({ from: r.from, to: r.to, color: r.id === selectedRegime ? LEVEL_FILL[r.level].replace(/[\d.]+\)$/, '0.2)') : LEVEL_FILL[r.level], label: LEVEL_SHORT[r.level] }));
       const match = selectedMatch !== null ? m.findSimilar({ minScore, limit: 12 }).matches.find((x) => x.time === selectedMatch) : null;
-      if (match) regions.push({ from: match.from, to: match.time, color: 'rgba(107, 79, 187, 0.18)', label: 'MATCH' });
+      if (match) regions.push({ from: match.from, to: match.time, color: 'rgba(160, 35, 122, 0.18)', label: 'MATCH' });
       ws.chart.setOverlays({ regions });
     };
 
@@ -205,7 +205,7 @@ export const volatilityDestination: WorkspaceDestination = {
       return h(
         'div',
         { class: 'vm-regime-detail' },
-        h('div', { class: 'vm-detail-head' }, chip(`${r.level} volatility`, LEVEL_COLOR[r.level]), r.ongoing ? chip('current', '#12805c') : '', r.significant ? chip('significant transition', '#6b4fbb') : ''),
+        h('div', { class: 'vm-detail-head' }, chip(`${r.level} volatility`, LEVEL_COLOR[r.level]), r.ongoing ? chip('current', '#1a2fd6') : '', r.significant ? chip('significant transition', '#a0237a') : ''),
         definitionList([
           ['Started', when(r.from)],
           [r.ongoing ? 'Latest closed candle' : 'Ended', when(r.to)],
@@ -532,7 +532,7 @@ export const volatilityDestination: WorkspaceDestination = {
         });
         const title = h('span', { class: 'item-title mono', text: `${row.symbol} · ${intervalById(row.intervalId).label}` });
         if (row.status === 'loading') return h('li', { class: 'vm-cmp' }, h('div', { class: 'vm-item-head' }, title, h('span', { class: 'muted', text: 'loading…' }), remove));
-        if (row.status === 'error') return h('li', { class: 'vm-cmp' }, h('div', { class: 'vm-item-head' }, title, chip('unavailable', '#c8382d'), remove), h('p', { class: 'item-sub', text: row.error }));
+        if (row.status === 'error') return h('li', { class: 'vm-cmp' }, h('div', { class: 'vm-item-head' }, title, chip('unavailable', '#e0401c'), remove), h('p', { class: 'item-sub', text: row.error }));
         const mem = rowMemory(row)!;
         const s = mem.summary();
         const cmp = compareSummaries(here, s);
@@ -545,7 +545,7 @@ export const volatilityDestination: WorkspaceDestination = {
         return h(
           'li',
           { class: 'vm-cmp' },
-          h('div', { class: 'vm-item-head' }, title, s.ready ? chip(s.level!, LEVEL_COLOR[s.level!]) : chip('insufficient', '#6f6d66'), remove),
+          h('div', { class: 'vm-item-head' }, title, s.ready ? chip(s.level!, LEVEL_COLOR[s.level!]) : chip('insufficient', '#6b6654'), remove),
           h('p', { class: 'item-sub', text: summaryLine(s) }),
           h('p', { class: 'vm-verdict', text: cmp.verdict }),
           latest ? h('div', { class: 'vm-actions' }, replayRow) : '',
@@ -554,7 +554,7 @@ export const volatilityDestination: WorkspaceDestination = {
       });
       return [
         section('Compare markets and timeframes', h('p', { class: 'inspect-note', text: `Each market is ranked against its own history, so percentiles and regimes are comparable across prices, sessions and timeframes. Annualized σ uses each market’s own trading calendar.` }), h('div', { class: 'row vm-controls' }, symbolSel, intervalSel, add), quick),
-        section(`${meta.symbol} · ${iv().label} (this chart)`, h('div', { class: 'vm-item-head' }, here.ready ? chip(here.level!, LEVEL_COLOR[here.level!]) : chip('insufficient', '#6f6d66')), h('p', { class: 'item-sub', text: summaryLine(here) })),
+        section(`${meta.symbol} · ${iv().label} (this chart)`, h('div', { class: 'vm-item-head' }, here.ready ? chip(here.level!, LEVEL_COLOR[here.level!]) : chip('insufficient', '#6b6654')), h('p', { class: 'item-sub', text: summaryLine(here) })),
         h('section', { class: 'panel' }, h('ol', { class: 'item-list' }, ...(rows.length ? rows : [h('li', { class: 'empty', text: 'Pick a market or timeframe above. Each comparison loads 600 candles from the data provider.' })]))),
       ];
     };
@@ -628,8 +628,8 @@ export const volatilityDestination: WorkspaceDestination = {
       measureSelect.value = c.measure;
       for (const b of windowSeg.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.window) === c.window));
       setText(big, s ? `${s.value.toFixed(3)}%` : '—');
-      regimeChips.replaceChildren(...(s ? [chip(`${s.level} volatility`, LEVEL_COLOR[s.level]), chip(s.direction, DIRECTION_COLOR[s.direction]), s.pending ? chip(`transition → ${s.pending.level} ${s.pending.bars}/${s.pending.needed}`, '#6b4fbb') : ''] : [chip('insufficient history', '#6f6d66')]));
-      gauge.style.background = `linear-gradient(90deg, rgba(31, 95, 168, 0.5) 0 ${c.lowPct}%, #dedcd4 ${c.lowPct}% ${c.highPct}%, rgba(176, 106, 0, 0.55) ${c.highPct}% ${c.extremePct}%, rgba(200, 56, 45, 0.7) ${c.extremePct}%)`;
+      regimeChips.replaceChildren(...(s ? [chip(`${s.level} volatility`, LEVEL_COLOR[s.level]), chip(s.direction, DIRECTION_COLOR[s.direction]), s.pending ? chip(`transition → ${s.pending.level} ${s.pending.bars}/${s.pending.needed}`, '#a0237a') : ''] : [chip('insufficient history', '#6b6654')]));
+      gauge.style.background = `linear-gradient(90deg, rgba(26, 47, 214, 0.5) 0 ${c.lowPct}%, #cfc8b5 ${c.lowPct}% ${c.highPct}%, rgba(168, 116, 0, 0.55) ${c.highPct}% ${c.extremePct}%, rgba(224, 64, 28, 0.7) ${c.extremePct}%)`;
       gauge.style.setProperty('--needle', `${s ? s.percentile : 0}%`);
       gauge.setAttribute('aria-valuenow', String(Math.round(s?.percentile ?? 0)));
       setText(nowNote, s ? `${ordinal(s.percentile)} percentile · ${plural(s.barsInRegime, 'candle')} in this regime · as of ${when(s.time)}` : (m.summary().reason ?? ''));

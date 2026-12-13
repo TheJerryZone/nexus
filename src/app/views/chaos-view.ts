@@ -22,14 +22,14 @@ import { h, setText } from '../dom.ts';
 import { chip, OUTCOME_COLOR } from '../widgets.ts';
 import { requestEngineMode } from './engine-room.ts';
 
-const TAG_COLOR: Record<string, string> = { live: '#85827a', duplicate: '#6f6d66', reordered: '#b06a00', delayed: '#c2570c', burst: '#6b4fbb', overlap: '#7a63c7' };
+const TAG_COLOR: Record<string, string> = { live: '#857f6b', duplicate: '#6b6654', reordered: '#a87400', delayed: '#c2570c', burst: '#a0237a', overlap: '#b44a92' };
 const LANES: readonly { readonly kind: EntryKind; readonly label: string; readonly color: string }[] = [
-  { kind: 'normal', label: 'Normal', color: '#b5b2a8' },
-  { kind: 'injected', label: 'Injected', color: '#6b4fbb' },
+  { kind: 'normal', label: 'Normal', color: '#b0a991' },
+  { kind: 'injected', label: 'Injected', color: '#a0237a' },
   { kind: 'delayed', label: 'Delayed', color: '#c2570c' },
-  { kind: 'link', label: 'Link', color: '#c8382d' },
+  { kind: 'link', label: 'Link', color: '#e0401c' },
   { kind: 'reconcile', label: 'Reconcile', color: '#0f7d76' },
-  { kind: 'revision', label: 'Revision', color: '#12805c' },
+  { kind: 'revision', label: 'Revision', color: '#1a2fd6' },
   { kind: 'rejected', label: 'Rejected', color: '#b3261e' },
   { kind: 'recovered', label: 'Recovery', color: '#2c8a3e' },
 ];
@@ -49,7 +49,7 @@ const COUNTER_LABEL: Partial<Record<keyof ProcessorCounters, string>> = {
   updated: 'Candle updates',
   gaps: 'Gaps',
 };
-const RECOVERY_COLOR = { pending: '#b06a00', recovered: '#2c8a3e', unrecovered: '#c8382d', failed: '#c8382d' } as const;
+const RECOVERY_COLOR = { pending: '#a87400', recovered: '#2c8a3e', unrecovered: '#e0401c', failed: '#e0401c' } as const;
 const LANE_H = 15;
 const AXIS_H = 18;
 const LABEL_W = 72;
@@ -233,7 +233,7 @@ export function createChaosView(): ChaosView {
     { interval: chart.getState().interval },
   );
   const theLab = lab;
-  chart.setBadge({ label: 'CHAOS · SYNTHETIC', color: '#6b4fbb' });
+  chart.setBadge({ label: 'CHAOS · SYNTHETIC', color: '#a0237a' });
   seedInput.value = String(theLab.seed);
 
   let selected: ChaosScenario = 'duplicate';
@@ -320,7 +320,7 @@ export function createChaosView(): ChaosView {
           'li',
           {},
           h('span', { class: 'f-time', text: clockText(d.event.eventTime) }),
-          chip(d.tag, TAG_COLOR[d.tag] ?? '#85827a'),
+          chip(d.tag, TAG_COLOR[d.tag] ?? '#857f6b'),
           chip(r.outcome, OUTCOME_COLOR[r.outcome]),
           h('span', { class: 'f-price', text: d.event.kind === 'trade' ? `${formatPrice(d.event.price, 2)} × ${formatVolume(d.event.volume)}` : '' }),
           h('span', { class: 'f-delay', text: d.event.arrivalTime - d.event.eventTime > 0 ? `+${Math.round((d.event.arrivalTime - d.event.eventTime) / 1000)}s` : '' }),
@@ -492,7 +492,7 @@ export function createChaosView(): ChaosView {
     }
     const info = scenarioInfo(run.scenario);
     investigatePanel.replaceChildren(
-      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), run.stopped ? h('span', { class: 'run-tag', text: 'stopped early' }) : '', h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#b06a00' : RECOVERY_COLOR[run.recovery])),
+      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), run.stopped ? h('span', { class: 'run-tag', text: 'stopped early' }) : '', h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#a87400' : RECOVERY_COLOR[run.recovery])),
       h('p', { class: 'run-config mono', text: configText(run) }),
       h('p', { class: 'run-expect', text: `Expected: ${info.expectation(run.config, theLab.interval.ms)}` }),
       statusBox(run),
@@ -538,7 +538,7 @@ export function createChaosView(): ChaosView {
           return h(
             'li',
             { class: `cmp-card row-btn ${r.id === selectedRun()?.id ? 'selected' : ''}`, tabindex: '0', role: 'button', 'data-run': String(r.id), 'aria-label': `Investigate run ${r.id}, ${r.label}` },
-            h('div', { class: 'cmp-head' }, h('strong', { text: `#${r.id} ${r.label}` }), r.stopped ? h('span', { class: 'run-tag', text: 'stopped' }) : '', chip(outcome, r.error ? '#c8382d' : r.phase === 'running' ? '#b06a00' : RECOVERY_COLOR[r.recovery])),
+            h('div', { class: 'cmp-head' }, h('strong', { text: `#${r.id} ${r.label}` }), r.stopped ? h('span', { class: 'run-tag', text: 'stopped' }) : '', chip(outcome, r.error ? '#e0401c' : r.phase === 'running' ? '#a87400' : RECOVERY_COLOR[r.recovery])),
             h('p', { class: 'cmp-cfg mono', text: r.error ? r.error : `${configText(r)} · seed ${r.seed}` }),
             m
               ? h(
@@ -568,8 +568,8 @@ export function createChaosView(): ChaosView {
     const iv = theLab.interval.ms;
     const from = Math.floor(run.startedAt / iv) * iv;
     const to = Math.floor((run.settledAt ?? theLab.simNow) / iv) * iv;
-    const markers = run.compare.filter((c) => c.fields.length && !c.open).map((c) => ({ time: c.time, color: '#c8382d', position: 'above' as const }));
-    chart.setOverlays({ regions: [{ from, to, color: 'rgba(107, 79, 187, 0.09)', label: `Run #${run.id}` }], markers });
+    const markers = run.compare.filter((c) => c.fields.length && !c.open).map((c) => ({ time: c.time, color: '#e0401c', position: 'above' as const }));
+    chart.setOverlays({ regions: [{ from, to, color: 'rgba(160, 35, 122, 0.09)', label: `Run #${run.id}` }], markers });
   };
 
   const drawTimeline = () => {
@@ -602,20 +602,20 @@ export function createChaosView(): ChaosView {
     ctx.textBaseline = 'middle';
     LANES.forEach((l, i) => {
       const y = i * LANE_H;
-      ctx.fillStyle = i % 2 ? 'rgba(60, 58, 50, 0.05)' : 'rgba(60, 58, 50, 0.1)';
+      ctx.fillStyle = i % 2 ? 'rgba(20, 20, 15, 0.05)' : 'rgba(20, 20, 15, 0.1)';
       ctx.fillRect(LABEL_W, y, plotW, LANE_H);
       ctx.fillStyle = l.color;
       ctx.fillRect(4, y + LANE_H / 2 - 3, 6, 6);
-      ctx.fillStyle = '#66645d';
+      ctx.fillStyle = '#5c584a';
       ctx.textAlign = 'left';
       ctx.fillText(l.label, 14, y + LANE_H / 2);
     });
     if (run && !run.error) {
       const x1 = x(run.startedAt);
       const x2 = x(run.settledAt ?? theLab.simNow);
-      ctx.fillStyle = 'rgba(107, 79, 187, 0.1)';
+      ctx.fillStyle = 'rgba(160, 35, 122, 0.1)';
       ctx.fillRect(x1, 0, Math.max(2, x2 - x1), LANES.length * LANE_H);
-      ctx.fillStyle = 'rgba(107, 79, 187, 0.7)';
+      ctx.fillStyle = 'rgba(160, 35, 122, 0.7)';
       ctx.fillRect(x1, 0, 1, LANES.length * LANE_H);
     }
     for (const e of tlEntries) {
@@ -628,14 +628,14 @@ export function createChaosView(): ChaosView {
     if (selectedEntry && selectedEntry.at >= tlFrom && selectedEntry.at <= tlTo) {
       const lane = LANE_OF.get(selectedEntry.kind) ?? 0;
       const ex = x(selectedEntry.at);
-      ctx.strokeStyle = '#111110';
+      ctx.strokeStyle = '#000000';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(ex - 4, lane * LANE_H + 1, 8, LANE_H - 2);
-      ctx.fillStyle = 'rgba(27, 27, 25, 0.35)';
+      ctx.fillStyle = 'rgba(20, 20, 15, 0.35)';
       ctx.fillRect(ex, 0, 1, LANES.length * LANE_H);
     }
     const axisY = LANES.length * LANE_H;
-    ctx.fillStyle = '#8f8c82';
+    ctx.fillStyle = '#8a8470';
     ctx.fillRect(LABEL_W, axisY, plotW, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';

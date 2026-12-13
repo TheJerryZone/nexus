@@ -1,15 +1,15 @@
 :root { color-scheme: light; font-family: 'IBM Plex Sans', system-ui, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #f4f3ef; color: #2a2a27; }
+body { margin: 0; background: #ebe6d9; color: #14140f; }
 .demo { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
-.demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #dedcd4; }
+.demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #cfc8b5; }
 .demo-brand { display: flex; flex-direction: column; gap: 2px; }
-.demo-brand span { font-size: 12px; color: #b06a00; }
+.demo-brand span { font-size: 12px; color: #a87400; }
 .demo-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.seg { display: inline-flex; border: 1px solid #dedcd4; border-radius: 8px; overflow: hidden; }
-button { font: inherit; font-size: 12px; color: #66645d; background: #f4f3ef; border: 0; padding: 7px 10px; cursor: pointer; }
-.demo-controls > button { border: 1px solid #dedcd4; border-radius: 8px; }
-button[aria-pressed='true'] { color: #111110; background: #e9e7e0; }
-button:focus-visible { outline: 2px solid #1f5fa8; outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid #cfc8b5; border-radius: 8px; overflow: hidden; }
+button { font: inherit; font-size: 12px; color: #5c584a; background: #ebe6d9; border: 0; padding: 7px 10px; cursor: pointer; }
+.demo-controls > button { border: 1px solid #cfc8b5; border-radius: 8px; }
+button[aria-pressed='true'] { color: #000000; background: #ddd6c3; }
+button:focus-visible { outline: 2px solid #1a2fd6; outline-offset: 1px; }
 .demo-chart { min-height: 0; }
-.demo-readout { padding: 10px 16px; font-size: 12px; border-top: 1px solid #dedcd4; color: #66645d; font-variant-numeric: tabular-nums; }
+.demo-readout { padding: 10px 16px; font-size: 12px; border-top: 1px solid #cfc8b5; color: #5c584a; font-variant-numeric: tabular-nums; }

@@ -74,7 +74,7 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     setText(pill.querySelector('.label')!, PHASE_LABEL[s.phase]);
     setText(updated, q ? `${iv.label} candles · updated ${relativeTime(ws.feed.lastLiveAt ?? q.time)}` : s.detail);
     const recent = candles.slice(-160);
-    drawSpark(spark, recent.map((k) => k.close - Math.min(...recent.map((x) => x.low))), pct !== null && pct < 0 ? '#c8382d' : '#12805c');
+    drawSpark(spark, recent.map((k) => k.close - Math.min(...recent.map((x) => x.low))), pct !== null && pct < 0 ? '#e0401c' : '#1a2fd6');
     if (recent.length) {
       const hi = Math.max(...recent.map((k) => k.high));
       const lo = Math.min(...recent.map((k) => k.low));

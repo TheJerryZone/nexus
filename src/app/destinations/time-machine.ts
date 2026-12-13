@@ -14,8 +14,8 @@ const ICONS = {
   pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
   stop: 'M6 6h12v12H6z',
 };
-const PERIOD_COLORS = ['#1f5fa8', '#6b4fbb', '#b06a00', '#0f7d76'];
-const PERIOD_FILL = ['rgba(31, 95, 168, 0.1)', 'rgba(107, 79, 187, 0.1)', 'rgba(176, 106, 0, 0.1)', 'rgba(15, 125, 118, 0.1)'];
+const PERIOD_COLORS = ['#1a2fd6', '#a0237a', '#a87400', '#0f7d76'];
+const PERIOD_FILL = ['rgba(26, 47, 214, 0.1)', 'rgba(160, 35, 122, 0.1)', 'rgba(168, 116, 0, 0.1)', 'rgba(15, 125, 118, 0.1)'];
 const MAX_PERIODS = 4;
 const TABS = [
   ['replay', 'Replay'],
@@ -209,7 +209,7 @@ export const timeMachineDestination: WorkspaceDestination = {
       periods.forEach((p, i) => {
         if (p.to <= limit) regions.push({ from: p.from, to: p.to, color: PERIOD_FILL[i % PERIOD_FILL.length], label: String.fromCharCode(65 + i) });
       });
-      if (markA !== null && markB !== null && Math.max(markA, markB) <= limit) regions.push({ from: Math.min(markA, markB), to: Math.max(markA, markB), color: 'rgba(60, 58, 50, 0.11)', label: 'RANGE' });
+      if (markA !== null && markB !== null && Math.max(markA, markB) <= limit) regions.push({ from: Math.min(markA, markB), to: Math.max(markA, markB), color: 'rgba(20, 20, 15, 0.11)', label: 'RANGE' });
       const key = JSON.stringify(regions);
       if (key === lastRegions) return;
       lastRegions = key;
@@ -249,7 +249,7 @@ export const timeMachineDestination: WorkspaceDestination = {
         return;
       }
       const a = analog;
-      ws.chart.setOverlays({ compare: { label: `Analog ${when(candles[a.startIndex].time)} · r=${a.correlation.toFixed(2)}`, color: '#6b4fbb', anchorTime: candles[end - 30].time, closes: a.closes } });
+      ws.chart.setOverlays({ compare: { label: `Analog ${when(candles[a.startIndex].time)} · r=${a.correlation.toFixed(2)}`, color: '#a0237a', anchorTime: candles[end - 30].time, closes: a.closes } });
       const jump = h('button', { type: 'button', class: 'btn', text: 'Show this period on the chart' });
       jump.addEventListener('click', () => {
         const last = Math.min(end, a.endIndex + 30);
@@ -479,7 +479,7 @@ export const timeMachineDestination: WorkspaceDestination = {
       const volNodes: Node[] = [];
       if (state) {
         volNodes.push(
-          h('div', { class: 'vol-regime' }, chip(`${state.level} volatility`, LEVEL_COLOR[state.level]), chip(state.direction, '#6f6d66'), state.pending ? chip(`transition → ${state.pending.level} ${state.pending.bars}/${state.pending.needed}`, '#6b4fbb') : ''),
+          h('div', { class: 'vol-regime' }, chip(`${state.level} volatility`, LEVEL_COLOR[state.level]), chip(state.direction, '#6b6654'), state.pending ? chip(`transition → ${state.pending.level} ${state.pending.bars}/${state.pending.needed}`, '#a0237a') : ''),
           definitionList([
             ['Reading', `${state.value.toFixed(3)}%`],
             ['Percentile', `${ordinal(Math.round(state.percentile))} of earlier candles`],
@@ -806,7 +806,7 @@ export const timeMachineDestination: WorkspaceDestination = {
         return h(
           'li',
           { class: 'tm-card', 'data-id': b.id },
-          h('div', { class: 'tm-card-head' }, h('strong', { text: b.label }), chip(b.kind === 'candle' ? 'candle' : b.kind === 'start' ? 'replay start' : 'range', '#6f6d66')),
+          h('div', { class: 'tm-card-head' }, h('strong', { text: b.label }), chip(b.kind === 'candle' ? 'candle' : b.kind === 'start' ? 'replay start' : 'range', '#6b6654')),
           h('span', { class: 'mono tm-meta', text: `${b.symbol} · ${b.interval} · ${formatDateTime(b.time, iv().ms)}${b.to !== null ? ` → ${formatDateTime(b.to, iv().ms)}` : ''}` }),
           h('div', { class: 'tm-inline' }, ...actions),
         );

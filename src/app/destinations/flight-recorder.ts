@@ -18,8 +18,8 @@ const LANES: readonly { readonly id: RecordCategory; readonly label: string }[] 
   { id: 'rejected', label: 'Rejected' },
 ];
 const CATEGORY_LABEL: Record<RecordCategory, string> = { accepted: 'accepted', late: 'late or out of order', correction: 'correction', ignored: 'ignored', rejected: 'rejected' };
-const STATUS_COLOR: Record<RecordStatus, string> = { accepted: '#12805c', rejected: '#c8382d', duplicate: '#6f6d66', superseded: '#7a63c7' };
-const SYNTH_COLOR = '#6b4fbb';
+const STATUS_COLOR: Record<RecordStatus, string> = { accepted: '#1a2fd6', rejected: '#e0401c', duplicate: '#6b6654', superseded: '#b44a92' };
+const SYNTH_COLOR = '#a0237a';
 
 type RangeMode = 'all' | 'candle' | 'visible' | 'last-5m' | 'last-1h' | 'custom';
 
@@ -371,10 +371,10 @@ export const flightRecorderDestination: WorkspaceDestination = {
       const top = 4;
       const delayTop = top + LANES.length * laneH + 6;
       const delayH = Math.max(12, hh - delayTop - 2);
-      ctx.fillStyle = '#66645d';
+      ctx.fillStyle = '#5c584a';
       LANES.forEach((l, i) => ctx.fillText(l.label, 4, top + i * laneH + laneH / 2));
       ctx.fillText('Delay', 4, delayTop + delayH / 2);
-      ctx.fillStyle = 'rgba(60, 58, 50, 0.1)';
+      ctx.fillStyle = 'rgba(20, 20, 15, 0.1)';
       LANES.forEach((_, i) => i % 2 === 0 && ctx.fillRect(LABEL_W, top + i * laneH, w - LABEL_W, laneH));
       ctx.fillRect(LABEL_W, delayTop, w - LABEL_W, delayH);
       if (!log.length) {
@@ -406,7 +406,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
           const d = arrivalDelay(r);
           if (d !== null && d > 0) {
             const bh = Math.max(1, (Math.log10(d + 1) / logMax) * (delayH - 2));
-            ctx.fillStyle = d >= 5000 ? '#c2570c' : d >= 1000 ? '#b06a00' : '#1f5fa8';
+            ctx.fillStyle = d >= 5000 ? '#c2570c' : d >= 1000 ? '#a87400' : '#1a2fd6';
             ctx.fillRect(x, delayTop + delayH - bh, 1, bh);
           }
         }
@@ -414,14 +414,14 @@ export const flightRecorderDestination: WorkspaceDestination = {
       ctx.globalAlpha = 1;
       if (viewSeq !== null && viewSession === inf?.id && viewSeq >= s0 && viewSeq <= s1) {
         const x = Math.round(xOf(viewSeq)) + 0.5;
-        ctx.strokeStyle = '#111110';
+        ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, hh);
         ctx.stroke();
       }
-      ctx.fillStyle = '#8f8c82';
+      ctx.fillStyle = '#8a8470';
       ctx.fillText(`max ${formatDuration(maxDelay)}`, w - 60, delayTop + 6);
       setText(axisFirst, `#${s0} · ${new Date(log[0].processedAt).toLocaleTimeString()}${inf?.dropped ? ` · ${inf.dropped.toLocaleString()} older discarded` : ''}`);
       setText(axisLast, `#${s1} · ${new Date(log[log.length - 1].processedAt).toLocaleTimeString()}`);
@@ -513,8 +513,8 @@ export const flightRecorderDestination: WorkspaceDestination = {
       recon.setSeries({ ...meta, session: inf?.context?.session ?? meta.session }, iv, rebuilt.candles);
       recon.setBadge(
         rebuilt.status === 'complete'
-          ? { label: `${synthetic ? 'SYNTHETIC · ' : ''}RECONSTRUCTED #${seq}`, color: synthetic ? SYNTH_COLOR : '#b06a00' }
-          : { label: `${synthetic ? 'SYNTHETIC · ' : ''}PARTIAL #${seq} · INCOMPLETE HISTORY`, color: '#c8382d' },
+          ? { label: `${synthetic ? 'SYNTHETIC · ' : ''}RECONSTRUCTED #${seq}`, color: synthetic ? SYNTH_COLOR : '#a87400' }
+          : { label: `${synthetic ? 'SYNTHETIC · ' : ''}PARTIAL #${seq} · INCOMPLETE HISTORY`, color: '#e0401c' },
       );
       reconHost.setAttribute('aria-label', rebuilt.status === 'complete' ? `Reconstructed chart after record ${seq}` : `Partial reconstructed chart after record ${seq}; older records were discarded`);
       setText(reconTitle, `${rebuilt.status === 'complete' ? 'Reconstructed' : 'Partial reconstruction'} after #${seq} · ${meta.symbol} ${iv.label} · ${rebuilt.candles.length} candles${rebuilt.recoveredFromLater ? ` (${rebuilt.recoveredFromLater} from later records)` : ''}`);
@@ -527,7 +527,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         recon.setVisibleRange(state[Math.max(0, i - 60)].time, state[Math.min(state.length - 1, i + 20)].time);
         if (t !== null && state.some((c) => c.time === t)) {
           recon.select(t);
-          recon.setOverlays({ markers: [{ time: t, color: r ? OUTCOME_COLOR[r.outcome] : '#b06a00', position: 'above' }] });
+          recon.setOverlays({ markers: [{ time: t, color: r ? OUTCOME_COLOR[r.outcome] : '#a87400', position: 'above' }] });
         } else recon.setOverlays({ markers: [] });
       }
     };
@@ -590,7 +590,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       regimeBtn.addEventListener('click', () => r.candleTime !== null && handoff('volatility', { stream: 'market', symbol: ws.meta().symbol, interval: ws.interval().id, candleTime: r.candleTime }));
       const json = JSON.stringify(e, null, 2);
       detail.replaceChildren(
-        h('div', { class: 'fr-detail-head' }, chip(r.outcome, OUTCOME_COLOR[r.outcome]), chip(CATEGORY_LABEL[OUTCOME_CATEGORY[r.outcome]], '#85827a'), chip(st, STATUS_COLOR[st]), chip(synthetic ? 'synthetic test event' : 'market event', synthetic ? SYNTH_COLOR : '#12805c')),
+        h('div', { class: 'fr-detail-head' }, chip(r.outcome, OUTCOME_COLOR[r.outcome]), chip(CATEGORY_LABEL[OUTCOME_CATEGORY[r.outcome]], '#857f6b'), chip(st, STATUS_COLOR[st]), chip(synthetic ? 'synthetic test event' : 'market event', synthetic ? SYNTH_COLOR : '#1a2fd6')),
         h('p', { class: 'detail-reason', text: `Decision: ${r.reason}.` }),
         h('h3', { class: 'sub-title', text: 'Identity' }),
         definitionList([

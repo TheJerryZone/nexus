@@ -72,23 +72,23 @@ export interface HistoryOptions {
 }
 
 export const DEFAULT_THEME: ChartTheme = {
-  background: '#fbfaf7',
-  grid: 'rgba(60, 58, 50, 0.11)',
-  text: '#2a2a27',
-  textMuted: '#77746b',
-  axisBorder: 'rgba(60, 58, 50, 0.26)',
-  up: '#12805c',
-  down: '#c8382d',
-  upVolume: 'rgba(18, 128, 92, 0.28)',
-  downVolume: 'rgba(200, 56, 45, 0.28)',
-  line: '#1f5fa8',
-  lineFill: 'rgba(31, 95, 168, 0.16)',
-  crosshair: 'rgba(60, 58, 50, 0.45)',
-  crosshairLabel: '#1b1b19',
-  crosshairLabelText: '#f4f3ef',
-  selection: 'rgba(31, 95, 168, 0.12)',
-  accent: '#1f5fa8',
-  alert: '#b06a00',
+  background: '#f4f0e6',
+  grid: 'rgba(20, 20, 15, 0.11)',
+  text: '#14140f',
+  textMuted: '#6e6957',
+  axisBorder: 'rgba(20, 20, 15, 0.26)',
+  up: '#1a2fd6',
+  down: '#e0401c',
+  upVolume: 'rgba(26, 47, 214, 0.28)',
+  downVolume: 'rgba(224, 64, 28, 0.28)',
+  line: '#1a2fd6',
+  lineFill: 'rgba(26, 47, 214, 0.16)',
+  crosshair: 'rgba(20, 20, 15, 0.45)',
+  crosshairLabel: '#14140f',
+  crosshairLabelText: '#ebe6d9',
+  selection: 'rgba(26, 47, 214, 0.12)',
+  accent: '#1a2fd6',
+  alert: '#a87400',
   fontFamily: "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
@@ -110,9 +110,9 @@ export const DEFAULT_CONFIG: ChartConfig = {
 };
 
 const SOURCE_BADGES: Record<DataSource, { label: string; color: string }> = {
-  live: { label: 'LIVE', color: '#12805c' },
-  historical: { label: 'HISTORICAL', color: '#6f6d66' },
-  synthetic: { label: 'SYNTHETIC DATA', color: '#b06a00' },
+  live: { label: 'LIVE', color: '#1a2fd6' },
+  historical: { label: 'HISTORICAL', color: '#6b6654' },
+  synthetic: { label: 'SYNTHETIC DATA', color: '#a87400' },
   chaos: { label: 'CHAOS SIMULATION', color: '#c2570c' },
 };
 
@@ -713,7 +713,7 @@ export class ChartEngine {
 
     const replayX = this.state.replayCursor !== null && count > 0 ? time.indexToX(count - 1) + half : null;
     const meta = this.state.meta;
-    const badge = this.state.replayCursor !== null ? { label: meta && (meta.source === 'synthetic' || meta.source === 'chaos') ? 'SYNTHETIC REPLAY' : 'REPLAY', color: '#6b4fbb' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
+    const badge = this.state.replayCursor !== null ? { label: meta && (meta.source === 'synthetic' || meta.source === 'chaos') ? 'SYNTHETIC REPLAY' : 'REPLAY', color: '#a0237a' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
 
     return {
       width: layout.width,
