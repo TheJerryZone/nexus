@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChartEngine } from '../src/core/index.ts';
+import { ChartEngine, intervalById, tradeEvent } from '../src/core/index.ts';
+import { findSymbol } from '../src/data/catalog.ts';
+import { SCENARIOS } from '../src/intelligence/chaos.ts';
 import { ChaosLab, type ChaosScenario } from '../src/intelligence/chaos.ts';
 
 const T0 = Date.UTC(2026, 0, 5, 12, 0, 30);
@@ -125,5 +127,28 @@ describe('Chaos Lab', () => {
     vi.advanceTimersByTime(1000);
     expect(seen.length).toBe(10);
     expect(lab.running).toBe(false);
+  });
+
+  it('cannot affect a genuine market series', () => {
+    const btc = findSymbol('BTC/USD')!;
+    const M = 60_000;
+    const live = new ChartEngine({}, { requestFrame: () => undefined, now: () => T0 + 10 * M });
+    const history = Array.from({ length: 30 }, (_, i) => ({ time: T0 - 30_000 - (30 - i) * M, open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: null }));
+    live.setSeries(btc, intervalById('1min'), history, { source: 'historical', asOf: T0 });
+    const before = JSON.stringify(live.allCandles());
+    const counters = { ...live.counters };
+    const { lab, runToSettle } = setup();
+    for (const s of SCENARIOS) runToSettle(s.id);
+    expect(lab.stats.generated).toBeGreaterThan(0);
+    expect(JSON.stringify(live.allCandles())).toBe(before);
+    expect(live.counters).toEqual(counters);
+    live.pushEvents([
+      tradeEvent('CHAOS/SIM', 'synthetic', T0, T0 + 10, 999, 5, 'c-1'),
+      tradeEvent('BTC/USD', 'synthetic', T0, T0 + 10, 999, 5, 'c-2'),
+      tradeEvent('BTC/USD', 'chaos', T0, T0 + 10, 999, 5, 'c-3'),
+    ]);
+    live.loadHistory([{ time: T0 - 30_000, open: 1, high: 999, low: 1, close: 999, volume: 1 }], { source: 'synthetic', asOf: T0 });
+    expect(JSON.stringify(live.allCandles())).toBe(before);
+    expect(live.state.meta?.source).not.toBe('synthetic');
   });
 });

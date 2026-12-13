@@ -1,4 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { createNexusServer, type NexusServer } from '../server/app.ts';
@@ -69,7 +72,7 @@ describe('NEXUS server proxy', () => {
     const body = JSON.parse(text);
     expect(body.bars.map((b: { time: number }) => b.time)).toEqual([Date.UTC(2026, 0, 1, 0, 0), Date.UTC(2026, 0, 1, 0, 2)]);
     expect(body.bars[0].volume).toBe(12);
-    expect(body.bars[1].volume).toBe(0);
+    expect(body.bars[1].volume).toBeNull();
     expect(rest.requests[0].path).toBe('/time_series');
     expect(rest.requests[0].auth).toBe(`apikey ${KEY}`);
     expect(rest.requests[0].query.get('apikey')).toBeNull();
@@ -123,6 +126,89 @@ describe('NEXUS server proxy', () => {
   });
 });
 
+describe('NEXUS server security', () => {
+  it('refuses cross-origin API calls before they reach the provider', async () => {
+    const rest = await mockRest(() => series);
+    cleanup.push(() => new Promise<void>((r) => rest.server.close(() => r())));
+    const { base } = await start({ apiKey: KEY, restBase: rest.url, wsUrl: 'ws://127.0.0.1:1', allowedOrigins: ['https://nexus.example'] });
+    const url = `${base}/api/history?symbol=BTC/USD&interval=1min`;
+    const evil = await fetch(url, { headers: { origin: 'https://evil.example' } });
+    expect(evil.status).toBe(403);
+    expect((await evil.json()).code).toBe('forbidden');
+    expect((await fetch(url, { headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403);
+    expect((await fetch(url, { headers: { origin: 'null' } })).status).toBe(403);
+    expect(rest.requests).toHaveLength(0);
+    expect((await fetch(url, { headers: { origin: base } })).status).toBe(200);
+    expect((await fetch(url, { headers: { origin: 'https://nexus.example' } })).status).toBe(200);
+    expect((await fetch(url)).status).toBe(200);
+  });
+
+  it('limits each client independently of the shared provider budget', async () => {
+    const rest = await mockRest(() => series);
+    cleanup.push(() => new Promise<void>((r) => rest.server.close(() => r())));
+    const { base } = await start({ apiKey: KEY, restBase: rest.url, wsUrl: 'ws://127.0.0.1:1', clientRatePerMinute: 3 });
+    const url = `${base}/api/history?symbol=BTC/USD&interval=1min`;
+    for (let i = 0; i < 3; i++) expect((await fetch(url)).status).toBe(200);
+    const res = await fetch(url);
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect((await res.json()).code).toBe('rate-limited');
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    expect(rest.requests).toHaveLength(1);
+  });
+
+  it('redacts raw and URL-encoded credentials from provider errors', async () => {
+    const key = 'ab+cd/ef==gh';
+    const rest = await mockRest(() => ({ code: 400, message: `bad key ${key} or ${encodeURIComponent(key)}`, status: 'error' }));
+    cleanup.push(() => new Promise<void>((r) => rest.server.close(() => r())));
+    const { base } = await start({ apiKey: key, restBase: rest.url, wsUrl: 'ws://127.0.0.1:1' });
+    const text = await (await fetch(`${base}/api/history?symbol=AAPL&interval=1h`)).text();
+    expect(text).not.toContain(key);
+    expect(text).not.toContain(encodeURIComponent(key));
+    expect(text).toContain('***');
+  });
+
+  it('serves static files with security headers and survives hostile paths', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nexus-static-'));
+    mkdirSync(join(root, 'dist'));
+    mkdirSync(join(root, 'dist-private'));
+    writeFileSync(join(root, 'dist', 'index.html'), '<!doctype html><title>app</title>');
+    writeFileSync(join(root, 'dist-private', 'secret.txt'), 'TOP-SECRET');
+    const { base } = await start({ apiKey: null, staticDir: join(root, 'dist') });
+    const page = await fetch(`${base}/`);
+    expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    for (const p of ['/../dist-private/secret.txt', '/%2e%2e/dist-private/secret.txt', '/..%2fdist-private%2fsecret.txt']) {
+      expect(await (await fetch(`${base}${p}`)).text()).not.toContain('TOP-SECRET');
+    }
+    expect((await fetch(`${base}/%E0%A4%A`)).status).toBe(400);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+  });
+
+  it('guards the live relay against foreign origins, connection floods, message floods and symbol exhaustion', async () => {
+    const { port } = await start({ apiKey: null, hubOptions: { maxClientsPerIp: 2, maxUpstreamSymbols: 1, maxMessagesPerWindow: 5 } });
+    const refused = (headers: Record<string, string>) =>
+      new Promise<number>((resolve) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
+        ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+        ws.on('open', () => resolve(101));
+        ws.on('error', () => undefined);
+        cleanup.push(() => ws.terminate());
+      });
+    expect(await refused({ origin: 'https://evil.example' })).toBe(403);
+    const a = await client(port);
+    await client(port);
+    expect(await refused({})).toBe(429);
+    a.ws.send(JSON.stringify({ type: 'subscribe', symbol: 'BTC/USD' }));
+    await a.next((m) => m.type === 'subscription' && m.symbol === 'BTC/USD');
+    a.ws.send(JSON.stringify({ type: 'subscribe', symbol: 'ETH/USD' }));
+    expect(String((await a.next((m) => m.type === 'subscription' && m.symbol === 'ETH/USD')).detail)).toContain('capacity');
+    const closed = new Promise<number>((r) => a.ws.on('close', (code) => r(code)));
+    for (let i = 0; i < 10; i++) a.ws.send(JSON.stringify({ type: 'unsubscribe', symbol: 'SOL/USD' }));
+    expect(await closed).toBe(1008);
+  });
+});
+
 function client(port: number): Promise<{ ws: WebSocket; messages: Record<string, unknown>[]; next: (pred: (m: Record<string, unknown>) => boolean) => Promise<Record<string, unknown>> }> {
   return new Promise((resolve) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
@@ -171,6 +257,11 @@ describe('NEXUS live hub', () => {
     connections[0].socket.send(JSON.stringify({ event: 'price', symbol: 'BTC/USD', price: 64000.5, timestamp: 1767225600, day_volume: 10 }));
     const price = await c.next((m) => m.type === 'price');
     expect(price).toMatchObject({ symbol: 'BTC/USD', price: 64000.5, time: 1767225600000, dayVolume: 10 });
+    connections[0].socket.send(JSON.stringify({ event: 'price', symbol: 'BTC/USD', price: 64000.5, timestamp: 1767225600, day_volume: 10 }));
+    await c.next((m) => m.type === 'price' && m.id !== price.id);
+    const ids = c.messages.filter((m) => m.type === 'price').map((m) => String(m.id));
+    expect(ids).toHaveLength(2);
+    expect(ids[1] > ids[0]).toBe(true);
     expect(JSON.stringify(c.messages)).not.toContain(KEY);
 
     c.ws.send(JSON.stringify({ type: 'subscribe', symbol: 'AAPL' }));

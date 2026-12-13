@@ -96,7 +96,7 @@ export function createChaosView(): ChaosView {
         h('span', { class: 'f-time', text: new Date(d.event.eventTime).toISOString().slice(11, 19) }),
         chip(d.tag, TAG_COLOR[d.tag] ?? '#64748b'),
         chip(r.outcome, OUTCOME_COLOR[r.outcome]),
-        h('span', { class: 'f-price', text: d.event.kind === 'trade' ? `${formatPrice(d.event.price, 2)} × ${d.event.volume}` : '' }),
+        h('span', { class: 'f-price', text: d.event.kind === 'trade' ? `${formatPrice(d.event.price, 2)} × ${formatVolume(d.event.volume)}` : '' }),
         h('span', { class: 'f-delay', text: d.event.arrivalTime - d.event.eventTime > 0 ? `+${Math.round((d.event.arrivalTime - d.event.eventTime) / 1000)}s` : '' }),
       );
       feedRows.unshift(row);

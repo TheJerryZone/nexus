@@ -400,7 +400,7 @@ export class ChaosLab {
     this.truth.set(
       bucket,
       prev
-        ? { time: bucket, open: prev.open, high: Math.max(prev.high, e.price), low: Math.min(prev.low, e.price), close: latest ? e.price : prev.close, volume: prev.volume + volume }
+        ? { time: bucket, open: prev.open, high: Math.max(prev.high, e.price), low: Math.min(prev.low, e.price), close: latest ? e.price : prev.close, volume: (prev.volume ?? 0) + volume }
         : { time: bucket, open: e.price, high: e.price, low: e.price, close: e.price, volume },
     );
     if (latest) this.truthLast.set(bucket, eventTime);
@@ -467,5 +467,5 @@ export class ChaosLab {
 
 function same(a: Candle, b: Candle): boolean {
   const eps = 1e-6;
-  return Math.abs(a.high - b.high) < eps && Math.abs(a.low - b.low) < eps && Math.abs(a.close - b.close) < eps && Math.abs(a.volume - b.volume) < eps;
+  return Math.abs(a.high - b.high) < eps && Math.abs(a.low - b.low) < eps && Math.abs(a.close - b.close) < eps && (a.volume === null || b.volume === null ? a.volume === b.volume : Math.abs(a.volume - b.volume) < eps);
 }

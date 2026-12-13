@@ -7,7 +7,8 @@ export function formatPrice(value: number, precision: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision });
 }
 
-export function formatVolume(value: number): string {
+export function formatVolume(value: number | null): string {
+  if (value === null) return 'n/a';
   if (!Number.isFinite(value)) return '—';
   const abs = Math.abs(value);
   if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}B`;

@@ -64,7 +64,7 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
         ['High', formatPrice(c.high, p)],
         ['Low', formatPrice(c.low, p)],
         ['Close', formatPrice(c.close, p)],
-        ['Volume', c.volume ? formatVolume(c.volume) : '—'],
+        ['Volume', c.volume === null ? 'Not provided' : formatVolume(c.volume)],
         ['Change', a.changePct === null ? '—' : formatPercent(a.changePct)],
         ['Range', `${a.rangePct.toFixed(3)}%`],
         ['Interval', `${iv.label} · ${a.status}`],

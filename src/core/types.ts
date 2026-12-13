@@ -8,7 +8,7 @@ export interface Candle {
   readonly high: number;
   readonly low: number;
   readonly close: number;
-  readonly volume: number;
+  readonly volume: number | null;
 }
 
 export interface TradeEvent {
@@ -19,7 +19,7 @@ export interface TradeEvent {
   readonly eventTime: number;
   readonly arrivalTime: number;
   readonly price: number;
-  readonly volume: number;
+  readonly volume: number | null;
 }
 
 export interface BarEvent {

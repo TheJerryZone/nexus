@@ -23,8 +23,8 @@ class FakeLive implements LiveSource {
     this.status = { ...this.status, connection, upstream, detail: `${connection}/${upstream}` };
     this.subs.emit('status', this.status);
   }
-  price(symbol: string, price: number, time: number, dayVolume: number | null = null) {
-    this.subs.emit('price', { type: 'price', symbol, price, time, dayVolume, receivedAt: time + 50 });
+  price(symbol: string, price: number, time: number, dayVolume: number | null = null, id?: string) {
+    this.subs.emit('price', { type: 'price', id, symbol, price, time, dayVolume, receivedAt: time + 50 });
   }
 }
 
@@ -138,12 +138,35 @@ describe('MarketFeed', () => {
     const { engine, live, feed } = setup(async (s) => payload(s, bars(5, T0)));
     feed.load(BTC, ONE);
     await flush();
-    live.price('BTC/USD', 110, T0 + 5000, 1000);
-    live.price('BTC/USD', 111, T0 + 6000, 1004);
-    live.price('BTC/USD', 111, T0 + 6000, 1004);
+    live.price('BTC/USD', 110, T0 + 5000, 1000, 'e-1');
+    live.price('BTC/USD', 111, T0 + 6000, 1004, 'e-2');
+    live.price('BTC/USD', 111, T0 + 6000, 1004, 'e-2');
     expect(engine.counters.duplicates).toBe(1);
     expect(engine.allCandles().at(-1)!.volume).toBe(14);
+    const accepted = engine.counters.accepted;
+    live.price('BTC/USD', 111, T0 + 6000, 1004, 'e-3');
+    expect(engine.counters.duplicates).toBe(1);
+    expect(engine.counters.accepted).toBe(accepted + 1);
+    expect(engine.allCandles().at(-1)!.volume).toBe(14);
+    live.price('BTC/USD', 112, T0 + M + 1000, null, 'e-4');
+    expect(engine.allCandles().at(-1)!.volume).toBeNull();
     feed.destroy();
+  });
+
+  it('preserves session-anchored provider timestamps for US equity hourly history', async () => {
+    clock = Date.UTC(2026, 0, 2, 19, 50);
+    const aapl = findSymbol('AAPL')!;
+    const hourly = [14, 15, 16, 17, 18, 19].map((h, i) => ({ time: Date.UTC(2026, 0, 2, h, 30), open: 200 + i, high: 202 + i, low: 199 + i, close: 201 + i, volume: 1000 }));
+    const { engine, live, feed } = setup(async (s) => payload(s, hourly));
+    feed.load(aapl, intervalById('1h'));
+    await flush();
+    expect(engine.allCandles().map((c) => c.time)).toEqual(hourly.map((c) => c.time));
+    expect(engine.counters.rejected).toBe(0);
+    live.price('AAPL', 210, Date.UTC(2026, 0, 2, 19, 52), 5000, 'a-1');
+    expect(engine.allCandles()).toHaveLength(6);
+    expect(engine.allCandles().at(-1)).toMatchObject({ time: Date.UTC(2026, 0, 2, 19, 30), close: 210, high: 210 });
+    feed.destroy();
+    clock = T0;
   });
 
   it('records disconnects and backfills after reconnecting', async () => {

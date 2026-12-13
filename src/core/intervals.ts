@@ -1,4 +1,5 @@
-import type { Candle, Interval } from './types.ts';
+import { usEquitySessionBucket } from './sessions.ts';
+import type { Candle, Interval, MarketSession } from './types.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -22,19 +23,24 @@ export function intervalById(id: string): Interval {
   return found;
 }
 
-export function alignCandles(candles: readonly Candle[], interval: Interval): Candle[] {
+export function alignCandles(candles: readonly Candle[], interval: Interval, session: MarketSession = 'continuous'): Candle[] {
   const out: Candle[] = [];
   for (const c of [...candles].sort((a, b) => a.time - b.time)) {
-    const time = bucketStart(c.time, interval);
+    const time = bucketStart(c.time, interval, session);
     const prev = out[out.length - 1];
     if (prev && prev.time === time) {
-      out[out.length - 1] = { time, open: prev.open, high: Math.max(prev.high, c.high), low: Math.min(prev.low, c.low), close: c.close, volume: prev.volume + c.volume };
+      out[out.length - 1] = { time, open: prev.open, high: Math.max(prev.high, c.high), low: Math.min(prev.low, c.low), close: c.close, volume: sumVolume(prev.volume, c.volume) };
     } else out.push(time === c.time ? c : { ...c, time });
   }
   return out;
 }
 
-export function bucketStart(time: number, interval: Interval): number {
+export function sumVolume(a: number | null, b: number | null): number | null {
+  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+}
+
+export function bucketStart(time: number, interval: Interval, session: MarketSession = 'continuous'): number {
+  if (session === 'us-equity' && interval.ms < DAY) return usEquitySessionBucket(time, interval.ms);
   const anchor = interval.ms === 7 * DAY ? WEEK_ANCHOR : 0;
   return Math.floor((time - anchor) / interval.ms) * interval.ms + anchor;
 }

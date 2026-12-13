@@ -12,6 +12,14 @@ export interface RecorderFilter {
   readonly source?: string;
 }
 
+export interface Reconstruction {
+  readonly seq: number;
+  readonly candles: Candle[];
+  readonly complete: boolean;
+  readonly droppedRecords: number;
+  readonly firstRetainedSeq: number | null;
+}
+
 export class FlightRecorder {
   private readonly capacity: number;
   private log: ProcessingRecord[] = [];
@@ -141,6 +149,16 @@ export class FlightRecorder {
       state = r.after;
     }
     return state;
+  }
+
+  reconstruction(seq: number): Reconstruction {
+    return {
+      seq,
+      candles: this.reconstruct(seq),
+      complete: this.dropped === 0,
+      droppedRecords: this.dropped,
+      firstRetainedSeq: this.log[0]?.seq ?? null,
+    };
   }
 
   reconstruct(seq: number): Candle[] {

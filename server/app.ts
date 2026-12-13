@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import type { Duplex } from 'node:stream';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { CATALOG, findSymbol } from '../src/data/catalog.ts';
 import { LiveHub } from './live-hub.ts';
 import { isSupportedInterval, TwelveDataClient, UpstreamError } from './twelve-data.ts';
@@ -11,7 +12,20 @@ export interface NexusServerOptions {
   readonly wsUrl?: string;
   readonly ratePerMinute?: number;
   readonly staticDir?: string | null;
-  readonly hubOptions?: { heartbeatMs?: number; staleMs?: number; maxBackoffMs?: number; idleCloseMs?: number };
+  readonly allowedOrigins?: readonly string[];
+  readonly clientRatePerMinute?: number;
+  readonly trustProxy?: boolean;
+  readonly hubOptions?: {
+    heartbeatMs?: number;
+    staleMs?: number;
+    maxBackoffMs?: number;
+    idleCloseMs?: number;
+    maxSymbolsPerClient?: number;
+    maxClients?: number;
+    maxClientsPerIp?: number;
+    maxUpstreamSymbols?: number;
+    maxMessagesPerWindow?: number;
+  };
 }
 
 export interface NexusServer {
@@ -33,9 +47,59 @@ const MIME: Record<string, string> = {
   '.json': 'application/json',
 };
 
+const SECURITY_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'cross-origin-resource-policy': 'same-origin',
+};
+
+const CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
 function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS, ...headers });
   res.end(JSON.stringify(body));
+}
+
+export function isAllowedOrigin(req: IncomingMessage, allowed: readonly string[] = []): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return req.headers['sec-fetch-site'] !== 'cross-site';
+  if (allowed.includes(origin)) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+export class ClientRateLimiter {
+  private readonly windows = new Map<string, { start: number; count: number }>();
+  private readonly limit: number;
+  private readonly windowMs: number;
+  private readonly now: () => number;
+
+  constructor(limit: number, windowMs = 60_000, now: () => number = Date.now) {
+    this.limit = limit;
+    this.windowMs = windowMs;
+    this.now = now;
+  }
+
+  take(id: string): number {
+    const t = this.now();
+    let w = this.windows.get(id);
+    if (!w || t - w.start >= this.windowMs) {
+      if (this.windows.size >= 10_000) {
+        for (const [k, v] of this.windows) if (t - v.start >= this.windowMs) this.windows.delete(k);
+        if (this.windows.size >= 50_000) this.windows.clear();
+      }
+      w = { start: t, count: 0 };
+      this.windows.set(id, w);
+    }
+    if (w.count >= this.limit) return Math.max(1, w.start + this.windowMs - t);
+    w.count++;
+    return 0;
+  }
 }
 
 export function createNexusServer(options: NexusServerOptions): NexusServer {
@@ -51,6 +115,12 @@ export function createNexusServer(options: NexusServerOptions): NexusServer {
     ...options.hubOptions,
   });
   const staticRoot = options.staticDir ? resolve(options.staticDir) : null;
+  const allowedOrigins = options.allowedOrigins ?? [];
+  const limiter = new ClientRateLimiter(options.clientRatePerMinute ?? 240);
+  const clientId = (req: IncomingMessage): string => {
+    const forwarded = options.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+    return forwarded || req.socket.remoteAddress || 'unknown';
+  };
 
   const fail = (res: ServerResponse, err: unknown) => {
     if (err instanceof UpstreamError) {
@@ -63,9 +133,16 @@ export function createNexusServer(options: NexusServerOptions): NexusServer {
 
   const serveStatic = async (pathname: string, res: ServerResponse) => {
     if (!staticRoot) return json(res, 404, { error: 'Not found', code: 'not-found' });
-    const rel = normalize(decodeURIComponent(pathname)).replace(/^([/\\])+/, '');
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return json(res, 400, { error: 'Malformed path', code: 'bad-request' });
+    }
+    if (decoded.includes('\0')) return json(res, 400, { error: 'Malformed path', code: 'bad-request' });
+    const rel = normalize(decoded).replace(/^([/\\])+/, '');
     let file = join(staticRoot, rel);
-    if (!file.startsWith(staticRoot)) return json(res, 403, { error: 'Forbidden', code: 'bad-request' });
+    if (file !== staticRoot && !file.startsWith(staticRoot + sep)) return json(res, 403, { error: 'Forbidden', code: 'forbidden' });
     try {
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
     } catch {
@@ -77,7 +154,8 @@ export function createNexusServer(options: NexusServerOptions): NexusServer {
       res.writeHead(200, {
         'content-type': MIME[extname(file)] ?? 'application/octet-stream',
         'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-        'x-content-type-options': 'nosniff',
+        ...SECURITY_HEADERS,
+        'content-security-policy': CONTENT_SECURITY_POLICY,
       });
       res.end(data);
     } catch {
@@ -89,6 +167,13 @@ export function createNexusServer(options: NexusServerOptions): NexusServer {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed', code: 'bad-request' });
     if (!url.pathname.startsWith('/api/')) return serveStatic(url.pathname, res);
+    if (!isAllowedOrigin(req, allowedOrigins)) return json(res, 403, { error: 'Cross-origin access to the NEXUS API is not allowed', code: 'forbidden' });
+    if (url.pathname === '/api/history' || url.pathname === '/api/quote') {
+      const retryMs = limiter.take(clientId(req));
+      if (retryMs > 0) {
+        return json(res, 429, { error: 'Too many requests from this client', code: 'rate-limited', retryAfterMs: retryMs }, { 'retry-after': String(Math.ceil(retryMs / 1000)) });
+      }
+    }
     try {
       switch (url.pathname) {
         case '/api/health':
@@ -124,11 +209,22 @@ export function createNexusServer(options: NexusServerOptions): NexusServer {
     }
   };
 
-  const server = createServer((req, res) => void handle(req, res));
+  const server = createServer((req, res) => {
+    handle(req, res).catch(() => {
+      if (!res.headersSent) json(res, 500, { error: 'Unexpected server error', code: 'upstream' });
+      else res.destroy();
+    });
+  });
+  const refuseUpgrade = (socket: Duplex, status: number, text: string) => {
+    socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  };
   server.on('upgrade', (req, socket, head) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
-    if (pathname === '/ws') hub.handleUpgrade(req, socket, head);
-    else socket.destroy();
+    if (pathname !== '/ws') return void socket.destroy();
+    if (!isAllowedOrigin(req, allowedOrigins)) return refuseUpgrade(socket, 403, 'Forbidden');
+    const id = clientId(req);
+    if (!hub.canAccept(id)) return refuseUpgrade(socket, 429, 'Too Many Requests');
+    hub.handleUpgrade(req, socket, head, id);
   });
 
   return {

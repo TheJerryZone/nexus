@@ -93,7 +93,7 @@ export class MarketFeed {
     this.live = options.live;
     this.now = options.now ?? Date.now;
     this.unbind = [
-      this.live.on('price', (m) => this.onPrice(m.symbol, m.price, m.time, m.receivedAt, m.dayVolume)),
+      this.live.on('price', (m) => this.onPrice(m.symbol, m.price, m.time, m.receivedAt, m.dayVolume, m.id ?? null)),
       this.live.on('subscription', (m) => this.onSubscription(m.symbol, m.ok, m.detail)),
       this.live.on('status', (s) => this.onStream(s)),
     ];
@@ -178,7 +178,7 @@ export class MarketFeed {
       .history(meta.symbol, interval.id, this.options.historySize ?? 600, this.abort?.signal)
       .then((payload) => {
         if (gen !== this.generation) return;
-        this.target.setSeries(meta, interval, alignCandles(payload.bars, interval), { source: 'historical', asOf: payload.fetchedAt });
+        this.target.setSeries(meta, interval, alignCandles(payload.bars, interval, meta.session), { source: 'historical', asOf: payload.fetchedAt });
         this.target.setLoading(null);
         if (!payload.bars.length) this.target.setEmptyMessage(`No historical data returned for ${meta.symbol} · ${interval.label}`);
         this.ready = true;
@@ -259,7 +259,7 @@ export class MarketFeed {
     try {
       const payload = await this.api.history(meta.symbol, interval.id, Math.min(Math.max(size, 10), 5000), this.abort?.signal);
       if (gen !== this.generation || payload.stale) return;
-      this.target.loadHistory(alignCandles(payload.bars, interval), { source: 'historical', asOf: payload.fetchedAt, reconcile: true });
+      this.target.loadHistory(alignCandles(payload.bars, interval, meta.session), { source: 'historical', asOf: payload.fetchedAt, reconcile: true });
       this.lastHistoryAt = payload.fetchedAt;
       if (kind === 'backfill') this.stats.backfills++;
       else this.stats.reconciles++;
@@ -279,18 +279,18 @@ export class MarketFeed {
     this.reconcileTimer = setInterval(() => void this.refresh(), ms);
   }
 
-  private onPrice(symbol: string, price: number, time: number, receivedAt: number, dayVolume: number | null): void {
+  private onPrice(symbol: string, price: number, time: number, receivedAt: number, dayVolume: number | null, id: string | null): void {
     const meta = this.meta;
     if (!meta || symbol !== meta.symbol) {
       this.stats.foreign++;
       return;
     }
-    let volume = 0;
+    let volume: number | null = null;
     if (dayVolume !== null) {
-      if (this.lastDayVolume !== null && dayVolume > this.lastDayVolume) volume = dayVolume - this.lastDayVolume;
+      if (this.lastDayVolume !== null && dayVolume >= this.lastDayVolume) volume = dayVolume - this.lastDayVolume;
       this.lastDayVolume = dayVolume;
     }
-    const event = tradeEvent(symbol, 'live', time, receivedAt, price, volume, `${symbol}|${time}|${price}|${dayVolume ?? ''}`);
+    const event = tradeEvent(symbol, 'live', time, receivedAt, price, volume, id);
     this.stats.liveEvents++;
     const first = this.lastEventAt === null;
     this.lastEventAt = receivedAt;

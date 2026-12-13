@@ -13,6 +13,29 @@ function weekday(t: number): number {
   return new Date(t).getUTCDay();
 }
 
+const US_EQUITY_OPEN = 9 * HOUR + 30 * MINUTE;
+const US_EQUITY_CLOSE = 16 * HOUR;
+
+function nthSunday(year: number, month: number, n: number): number {
+  const first = Date.UTC(year, month, 1);
+  return first + (((7 - new Date(first).getUTCDay()) % 7) + (n - 1) * 7) * DAY;
+}
+
+export function newYorkOffset(time: number): number {
+  const year = new Date(time).getUTCFullYear();
+  const start = nthSunday(year, 2, 2) + 7 * HOUR;
+  const end = nthSunday(year, 10, 1) + 6 * HOUR;
+  return time >= start && time < end ? -4 * HOUR : -5 * HOUR;
+}
+
+export function usEquitySessionBucket(time: number, intervalMs: number): number {
+  const offset = newYorkOffset(time);
+  const local = Math.floor((time + offset - US_EQUITY_OPEN) / intervalMs) * intervalMs + US_EQUITY_OPEN;
+  const start = local - offset;
+  const corrected = newYorkOffset(start);
+  return corrected === offset ? start : local - corrected;
+}
+
 function overlapsUsEquity(t: number, ms: number): boolean {
   if (ms >= DAY) {
     const d = weekday(t);
@@ -22,8 +45,9 @@ function overlapsUsEquity(t: number, ms: number): boolean {
   for (let day = dayStart(t); day < end; day += DAY) {
     const d = weekday(day);
     if (d === 0 || d === 6) continue;
-    const open = day + 13 * HOUR + 30 * MINUTE;
-    const close = day + 21 * HOUR;
+    const offset = newYorkOffset(day + 12 * HOUR);
+    const open = day + US_EQUITY_OPEN - offset;
+    const close = day + US_EQUITY_CLOSE - offset;
     if (t < close && end > open) return true;
   }
   return false;

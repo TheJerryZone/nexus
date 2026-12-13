@@ -8,8 +8,8 @@ export default defineConfig({
     host: true,
     port: 5173,
     proxy: {
-      '/api': api,
-      '/ws': { target: api.replace('http', 'ws'), ws: true },
+      '/api': { target: api, changeOrigin: false },
+      '/ws': { target: api.replace('http', 'ws'), ws: true, changeOrigin: false },
     },
   },
   build: {

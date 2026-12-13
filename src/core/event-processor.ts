@@ -8,6 +8,7 @@ import type {
   DataQualityEvent,
   Interval,
   MarketEvent,
+  MarketSession,
   ProcessingOutcome,
   ProcessingRecord,
   QualityKind,
@@ -16,6 +17,7 @@ import type {
 
 export interface ProcessorOptions {
   readonly interval: Interval;
+  readonly session?: MarketSession;
   readonly maxLateBuckets: number;
   readonly fillGaps: boolean;
   readonly maxFutureSkewMs?: number;
@@ -103,16 +105,16 @@ export class EventProcessor {
     private readonly listeners: ProcessorListeners = {},
   ) {
     this.options = options;
-    this.aggregator = new CandleAggregator(options.interval);
+    this.aggregator = new CandleAggregator(options.interval, options.session);
   }
 
   get interval(): Interval {
     return this.options.interval;
   }
 
-  reset(interval: Interval = this.options.interval): void {
-    this.options = { ...this.options, interval };
-    this.aggregator.setInterval(interval);
+  reset(interval: Interval = this.options.interval, session: MarketSession = this.options.session ?? 'continuous'): void {
+    this.options = { ...this.options, interval, session };
+    this.aggregator.setInterval(interval, session);
     this.seq = 0;
     this.latestBucket = Number.NEGATIVE_INFINITY;
     this.seen.clear();
@@ -138,14 +140,14 @@ export class EventProcessor {
     if (invalid) return this.reject(event, null, invalid);
     if (mode === 'ingest') {
       const key = this.dedupeKey(event);
-      if (this.seen.has(key)) {
+      if (key !== null && this.seen.has(key)) {
         this.counters.duplicates++;
         const candleTime = event.kind === 'bar' ? event.candle.time : this.aggregator.bucket(event.eventTime);
         this.quality('duplicate', event.symbol, candleTime, `Duplicate ${event.kind} event ${event.id ?? key} ignored`);
         const current = this.store.get(candleTime) ?? null;
         return this.emit(event, 'duplicate', candleTime, current, current, 'Identical event already processed');
       }
-      this.remember(key);
+      if (key !== null) this.remember(key);
     }
     return event.kind === 'trade' ? this.processTrade(event) : this.processBar(event, mode);
   }
@@ -156,7 +158,7 @@ export class EventProcessor {
     if (event.eventTime > event.arrivalTime + skew) return 'Event timestamp is in the future relative to arrival';
     if (event.kind === 'trade') {
       if (!Number.isFinite(event.price) || event.price <= 0) return 'Invalid price';
-      if (!Number.isFinite(event.volume) || event.volume < 0) return 'Invalid volume';
+      if (event.volume !== null && (!Number.isFinite(event.volume) || event.volume < 0)) return 'Invalid volume';
       return null;
     }
     if (!isValidCandle(event.candle)) return 'Inconsistent OHLC values';
@@ -164,9 +166,9 @@ export class EventProcessor {
     return null;
   }
 
-  private dedupeKey(event: MarketEvent): string {
+  private dedupeKey(event: MarketEvent): string | null {
     if (event.id) return `${event.source}:${event.kind}:${event.id}`;
-    if (event.kind === 'trade') return `t|${event.source}|${event.eventTime}|${event.price}|${event.volume}`;
+    if (event.kind === 'trade') return null;
     const c = event.candle;
     return `b|${event.source}|${c.time}|${c.open}|${c.high}|${c.low}|${c.close}|${c.volume}|${event.asOf}`;
   }

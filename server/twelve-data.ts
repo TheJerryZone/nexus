@@ -163,7 +163,7 @@ export class TwelveDataClient {
     const code = toNumber(body.code) ?? (res.ok ? null : res.status);
     if (body.status === 'error' || code !== null) {
       this.stats.errors++;
-      const message = String(body.message ?? `Provider error ${code}`).split(key).join('***');
+      const message = redact(String(body.message ?? `Provider error ${code}`), key);
       if (code === 429) {
         this.stats.rateLimited++;
         throw new UpstreamError(429, { error: message, code: 'rate-limited', retryAfterMs: 60_000 });
@@ -174,4 +174,11 @@ export class TwelveDataClient {
     }
     return body;
   }
+}
+
+export function redact(text: string, secret: string | null): string {
+  if (!secret) return text;
+  let out = text;
+  for (const v of new Set([secret, encodeURIComponent(secret)])) out = out.split(v).join('***');
+  return out;
 }

@@ -8,9 +8,17 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const production = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT ?? process.env.NEXUS_API_PORT ?? 8787);
+const positive = (value: string | undefined, fallback: number) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
 const nexus = createNexusServer({
   apiKey: process.env.TWELVE_DATA_API_KEY?.trim() || null,
-  ratePerMinute: Number(process.env.TWELVE_DATA_RATE_PER_MIN ?? 8),
+  ratePerMinute: positive(process.env.TWELVE_DATA_RATE_PER_MIN, 8),
+  clientRatePerMinute: positive(process.env.NEXUS_CLIENT_RATE_PER_MIN, 240),
+  allowedOrigins: (process.env.NEXUS_ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  trustProxy: process.env.NEXUS_TRUST_PROXY === '1' || process.env.NEXUS_TRUST_PROXY === 'true',
+  hubOptions: { maxUpstreamSymbols: positive(process.env.TWELVE_DATA_MAX_LIVE_SYMBOLS, 8) },
   restBase: process.env.TWELVE_DATA_REST_BASE || undefined,
   wsUrl: process.env.TWELVE_DATA_WS_URL || undefined,
   staticDir: production ? resolve(root, 'dist') : null,

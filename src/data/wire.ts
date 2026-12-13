@@ -22,7 +22,7 @@ export interface QuotePayload {
 
 export interface ApiErrorPayload {
   readonly error: string;
-  readonly code: 'unconfigured' | 'rate-limited' | 'bad-request' | 'upstream' | 'unavailable' | 'not-found';
+  readonly code: 'unconfigured' | 'rate-limited' | 'bad-request' | 'upstream' | 'unavailable' | 'not-found' | 'forbidden';
   readonly retryAfterMs?: number;
 }
 
@@ -30,7 +30,7 @@ export type UpstreamState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'u
 
 export type ServerMessage =
   | { readonly type: 'status'; readonly upstream: UpstreamState; readonly attempt: number; readonly retryInMs: number | null; readonly detail: string }
-  | { readonly type: 'price'; readonly symbol: string; readonly price: number; readonly time: number; readonly dayVolume: number | null; readonly receivedAt: number }
+  | { readonly type: 'price'; readonly id?: string; readonly symbol: string; readonly price: number; readonly time: number; readonly dayVolume: number | null; readonly receivedAt: number }
   | { readonly type: 'subscription'; readonly symbol: string; readonly ok: boolean; readonly detail: string };
 
 export type ClientMessage =

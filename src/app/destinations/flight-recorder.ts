@@ -85,7 +85,15 @@ export const flightRecorderDestination: WorkspaceDestination = {
       ];
       if (e.kind === 'trade') rows.push(['Trade', `${formatPrice(e.price, p)} × ${formatVolume(e.volume)}`]);
       else rows.push(['Bar as of', new Date(e.asOf).toLocaleTimeString()]);
-      const state = ws.recorder.reconstruct(r.seq);
+      const rebuilt = ws.recorder.reconstruction(r.seq);
+      const state = rebuilt.candles;
+      const partialNote = rebuilt.complete
+        ? ''
+        : h('p', {
+            class: 'recon-warning',
+            role: 'status',
+            text: `Partial reconstruction: the recorder discarded its ${rebuilt.droppedRecords} oldest records${rebuilt.firstRetainedSeq !== null ? ` (everything before #${rebuilt.firstRetainedSeq})` : ''}. Candles built only from discarded records are missing, and the others may lack earlier updates.`,
+          });
       const now = ws.chart.getAllCandles();
       const atSeq = r.candleTime !== null ? ws.recorder.candleAt(r.candleTime, r.seq) : null;
       const current = r.candleTime !== null ? (ws.chart.getCandleInfo(r.candleTime)?.candle ?? null) : null;
@@ -100,24 +108,26 @@ export const flightRecorderDestination: WorkspaceDestination = {
         h('h3', { class: 'sub-title', text: 'Candle before → after this event' }),
         candleDiff(r.before, r.after, p),
         h('h3', { class: 'sub-title', text: 'Reconstructed state at this record' }),
+        partialNote,
         definitionList([
+          ['Completeness', rebuilt.complete ? 'Complete · every record since load is retained' : `Partial · ${rebuilt.droppedRecords} oldest records discarded`],
           ['Candles then', String(state.length)],
           ['Candles now', String(now.length)],
-          ['This candle then', atSeq ? `C ${formatPrice(atSeq.close, p)} · H ${formatPrice(atSeq.high, p)} · L ${formatPrice(atSeq.low, p)}` : 'did not exist'],
+          ['This candle then', atSeq ? `C ${formatPrice(atSeq.close, p)} · H ${formatPrice(atSeq.high, p)} · L ${formatPrice(atSeq.low, p)}` : rebuilt.complete ? 'did not exist' : 'unknown · older records discarded'],
           ['This candle now', current ? `C ${formatPrice(current.close, p)} · H ${formatPrice(current.high, p)} · L ${formatPrice(current.low, p)}` : '—'],
           ['Later changes', `${later} subsequent update${later === 1 ? '' : 's'}`],
           ['Candle', r.candleTime !== null ? formatDateTime(r.candleTime, iv.ms) : '—'],
         ]),
-        h('h3', { class: 'sub-title', text: `Chart as it stood after record #${r.seq}` }),
+        h('h3', { class: 'sub-title', text: rebuilt.complete ? `Chart as it stood after record #${r.seq}` : `Partial chart after record #${r.seq} · retained records only` }),
         reconHost,
         r.candleTime !== null ? autopsy : '',
       );
       recon = createChart(reconHost, {
         theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" },
-        ariaLabel: `Reconstructed chart after record ${r.seq}`,
+        ariaLabel: rebuilt.complete ? `Reconstructed chart after record ${r.seq}` : `Partial reconstructed chart after record ${r.seq}; older records were discarded`,
       });
       recon.setSeries(ws.meta(), iv, state);
-      recon.setBadge({ label: `RECONSTRUCTED #${r.seq}`, color: '#f59e0b' });
+      recon.setBadge(rebuilt.complete ? { label: `RECONSTRUCTED #${r.seq}`, color: '#f59e0b' } : { label: `PARTIAL #${r.seq} · INCOMPLETE HISTORY`, color: '#f97362' });
       if (state.length) recon.setVisibleRange(state[Math.max(0, state.length - 80)].time, state[state.length - 1].time);
       if (r.candleTime !== null && state.some((k) => k.time === r.candleTime)) recon.select(r.candleTime);
     };

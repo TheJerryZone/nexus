@@ -136,7 +136,7 @@ export class CanvasRenderer {
       ctx.fillStyle = up ? f.theme.upVolume : f.theme.downVolume;
       ctx.beginPath();
       for (const c of f.candles) {
-        if (c.up !== up) continue;
+        if (c.up !== up || !c.hasVolume) continue;
         const x = this.px(c.x - w / 2);
         const y = this.px(c.volumeY);
         ctx.rect(x, y, Math.max(1 / this.dpr, this.px(w)), Math.max(1 / this.dpr, bottom - y));

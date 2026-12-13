@@ -35,7 +35,7 @@ export function candleRows(info: CandleInfo, precision: number, intervalMs: numb
     ['Close', formatPrice(c.close, precision)],
     ['Change', delta === null ? '—' : formatPercent(delta)],
     ['Range', formatPrice(c.high - c.low, precision)],
-    ['Volume', c.volume ? formatVolume(c.volume) : '—'],
+    ['Volume', c.volume === null ? 'Not provided' : formatVolume(c.volume)],
     ['Events', String(info.meta?.events ?? 0)],
     ['Revisions', String(info.meta?.revisions ?? 0)],
     ['Late', String(info.meta?.lateEvents ?? 0)],
@@ -44,7 +44,7 @@ export function candleRows(info: CandleInfo, precision: number, intervalMs: numb
 
 export function candleDiff(before: Candle | null, after: Candle | null, precision: number): HTMLTableElement {
   const fields = ['open', 'high', 'low', 'close', 'volume'] as const;
-  const fmt = (c: Candle | null, f: (typeof fields)[number]) => (c ? (f === 'volume' ? formatVolume(c[f]) : formatPrice(c[f], precision)) : '—');
+  const fmt = (c: Candle | null, f: (typeof fields)[number]) => (c ? (f === 'volume' ? formatVolume(c.volume) : formatPrice(c[f], precision)) : '—');
   return h(
     'table',
     { class: 'diff mono' },

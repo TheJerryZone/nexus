@@ -154,6 +154,40 @@ describe('Flight Recorder', () => {
   });
 });
 
+describe('Flight Recorder completeness', () => {
+  function run(capacity: number) {
+    let now = T0;
+    const engine = new ChartEngine({}, { requestFrame: () => undefined, now: () => now });
+    const rec = new FlightRecorder(capacity);
+    engine.on('record', (r) => rec.record(r));
+    engine.setSeries(SYNTHETIC_META, ONE, []);
+    let last = 0;
+    for (let i = 0; i < 600; i++) {
+      now = T0 + i * 1000 + 5;
+      last = engine.pushEvent(tradeEvent('NXS/SIM', 'synthetic', T0 + i * 1000, now, 100 + (i % 17), 1, `r-${i}`))!.seq;
+    }
+    return { engine, rec, last };
+  }
+
+  it('reports a complete reconstruction only while every record is retained', () => {
+    const { engine, rec, last } = run(10_000);
+    const full = rec.reconstruction(last);
+    expect(full.complete).toBe(true);
+    expect(full.droppedRecords).toBe(0);
+    expect(full.candles).toEqual(engine.allCandles());
+  });
+
+  it('marks the reconstruction partial once older records are discarded', () => {
+    const { engine, rec, last } = run(100);
+    const partial = rec.reconstruction(last);
+    expect(rec.complete).toBe(false);
+    expect(partial.complete).toBe(false);
+    expect(partial.droppedRecords).toBeGreaterThan(0);
+    expect(partial.firstRetainedSeq).toBeGreaterThan(1);
+    expect(partial.candles.length).toBeLessThan(engine.allCandles().length);
+  });
+});
+
 describe('Candle Autopsy', () => {
   it('summarizes construction, corrections and context', () => {
     const { engine, rec, tick } = (() => {

@@ -3,6 +3,7 @@ import {
   barEvent,
   EventProcessor,
   intervalById,
+  isScheduledClosure,
   SeriesStore,
   tradeEvent,
   type DataQualityEvent,
@@ -21,7 +22,7 @@ function setup(options: Partial<ProcessorOptions> = {}) {
     () => T0 + 10 * MIN,
     { quality: (q) => quality.push(q) },
   );
-  const trade = (offset: number, price: number, volume = 1, id: string | null = null) =>
+  const trade = (offset: number, price: number, volume: number | null = 1, id: string | null = null) =>
     processor.process(tradeEvent('X', 'live', T0 + offset, T0 + 10 * MIN, price, volume, id));
   return { store, processor, quality, trade };
 }
@@ -39,14 +40,48 @@ describe('EventProcessor', () => {
     ]);
   });
 
-  it('rejects duplicates by id and by fingerprint', () => {
+  it('rejects redelivered events by id but keeps identical trades that have distinct or no ids', () => {
     const { store, trade, processor } = setup();
     trade(1_000, 100, 1, 'a');
     expect(trade(1_000, 100, 1, 'a').outcome).toBe('duplicate');
-    trade(2_000, 101);
-    expect(trade(2_000, 101).outcome).toBe('duplicate');
-    expect(store.at(0)?.volume).toBe(2);
-    expect(processor.counters.duplicates).toBe(2);
+    expect(trade(1_000, 100, 1, 'b').outcome).toBe('updated');
+    expect(trade(2_000, 101).outcome).toBe('updated');
+    expect(trade(2_000, 101).outcome).toBe('updated');
+    expect(store.at(0)?.volume).toBe(4);
+    expect(processor.counters.duplicates).toBe(1);
+    const bar = { time: T0 + MIN, open: 1, high: 2, low: 1, close: 2, volume: 3 };
+    processor.process(barEvent(bar, 'X', 'historical', T0 + 10 * MIN, T0 + 2 * MIN));
+    expect(processor.process(barEvent(bar, 'X', 'historical', T0 + 10 * MIN, T0 + 2 * MIN)).outcome).toBe('duplicate');
+  });
+
+  it('keeps unavailable volume distinct from genuine zero volume', () => {
+    const { store, trade, processor } = setup();
+    trade(1_000, 100, null);
+    expect(store.at(0)?.volume).toBeNull();
+    trade(2_000, 101, 0);
+    expect(store.at(0)?.volume).toBe(0);
+    trade(MIN + 1_000, 102, null);
+    expect(store.at(1)?.volume).toBeNull();
+    trade(MIN + 2_000, 102, 3);
+    expect(store.at(1)?.volume).toBe(3);
+    const bar = { time: T0 + 2 * MIN, open: 1, high: 2, low: 1, close: 2, volume: null };
+    expect(processor.process(barEvent(bar, 'X', 'historical', T0 + 10 * MIN, T0 + 3 * MIN)).outcome).toBe('created');
+    expect(store.at(2)?.volume).toBeNull();
+  });
+
+  it('accepts session-anchored US equity hourly bars and treats the overnight break as a closure', () => {
+    const { store, processor, quality } = setup({
+      interval: intervalById('1h'),
+      session: 'us-equity',
+      isExpectedGap: (from, to) => isScheduledClosure('us-equity', from, to, 3_600_000),
+    });
+    const times = [14, 15, 16, 17, 18, 19, 20].map((h) => Date.UTC(2026, 11, 10, h, 30)).concat(Date.UTC(2026, 11, 11, 14, 30));
+    const arrival = Date.UTC(2026, 11, 12);
+    for (const time of times) processor.process(barEvent({ time, open: 1, high: 2, low: 1, close: 2, volume: 10 }, 'AAPL', 'historical', arrival, time + 3_599_999));
+    expect(processor.counters.rejected).toBe(0);
+    expect(store.toArray().map((c) => c.time)).toEqual(times);
+    expect(quality.some((q) => q.kind === 'closure')).toBe(true);
+    expect(quality.some((q) => q.kind === 'gap')).toBe(false);
   });
 
   it('merges out-of-order trades without moving the close', () => {

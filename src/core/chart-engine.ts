@@ -213,7 +213,7 @@ export class ChartEngine {
     this.state.replayCursor = null;
     this.state.overlays = EMPTY_OVERLAYS;
     this.hoverIndex = -1;
-    this.processor.reset(interval);
+    this.processor.reset(interval, meta.session ?? 'continuous');
     this.subs.emit('reset', { meta: this.state.meta, interval });
     this.viewport.reset();
     this.qualityLog.length = 0;
@@ -232,7 +232,7 @@ export class ChartEngine {
 
   private ingestBars(candles: readonly Candle[], source: DataSource, asOf: number | undefined, reconcile: boolean): ProcessingRecord[] {
     const meta = this.state.meta;
-    if (!meta) return [];
+    if (!meta || !this.acceptsSource(source)) return [];
     const now = this.now();
     const cap = asOf ?? now;
     const ms = this.state.interval.ms;
@@ -251,7 +251,7 @@ export class ChartEngine {
     const follow = this.viewport.time.isFollowing();
     const out: ProcessingRecord[] = [];
     for (const event of events) {
-      if (event.symbol !== meta.symbol) {
+      if (event.symbol !== meta.symbol || !this.acceptsSource(event.source)) {
         this.stats.foreignEvents++;
         continue;
       }
@@ -259,6 +259,11 @@ export class ChartEngine {
     }
     if (out.length) this.afterData('event', follow);
     return out;
+  }
+
+  private acceptsSource(source: DataSource): boolean {
+    const synthetic = (s: DataSource | undefined) => s === 'synthetic' || s === 'chaos';
+    return !synthetic(source) || synthetic(this.state.meta?.source);
   }
 
   setTimeframe(interval: Interval): void {
@@ -513,7 +518,7 @@ export class ChartEngine {
     for (const c of visible) {
       lo = Math.min(lo, isLine ? c.close : c.low);
       hi = Math.max(hi, isLine ? c.close : c.high);
-      maxVolume = Math.max(maxVolume, c.volume);
+      maxVolume = Math.max(maxVolume, c.volume ?? 0);
     }
     const compare = overlays.compare;
     const anchorIndex = compare ? this.store.lowerBound(compare.anchorTime) : -1;
@@ -537,7 +542,8 @@ export class ChartEngine {
       highY: price.priceToY(c.high),
       lowY: price.priceToY(c.low),
       closeY: price.priceToY(c.close),
-      volumeY: volumePane && maxVolume > 0 ? volumePane.top + volumePane.height * (1 - c.volume / maxVolume) : 0,
+      volumeY: volumePane && maxVolume > 0 && c.volume !== null ? volumePane.top + volumePane.height * (1 - c.volume / maxVolume) : 0,
+      hasVolume: c.volume !== null,
       up: c.close >= c.open,
     }));
 

@@ -12,20 +12,28 @@ export interface LiveHubOptions {
   readonly maxBackoffMs?: number;
   readonly idleCloseMs?: number;
   readonly maxSymbolsPerClient?: number;
+  readonly maxClients?: number;
+  readonly maxClientsPerIp?: number;
+  readonly maxUpstreamSymbols?: number;
+  readonly maxMessagesPerWindow?: number;
 }
 
 interface Client {
   readonly socket: WebSocket;
   readonly symbols: Set<string>;
+  readonly ip: string;
   alive: boolean;
+  windowStart: number;
+  messages: number;
 }
 
 export class LiveHub {
-  readonly stats = { clients: 0, upstreamMessages: 0, relayed: 0, reconnects: 0, upstreamConnects: 0 };
+  readonly stats = { clients: 0, upstreamMessages: 0, relayed: 0, reconnects: 0, upstreamConnects: 0, refusedConnections: 0, refusedSubscriptions: 0, throttledClients: 0 };
   private readonly options: LiveHubOptions;
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   private readonly clients = new Set<Client>();
   private readonly refs = new Map<string, number>();
+  private readonly perIp = new Map<string, number>();
   private upstream: WebSocket | null = null;
   private state: UpstreamState;
   private attempt = 0;
@@ -37,13 +45,14 @@ export class LiveHub {
   private retryInMs: number | null = null;
   private detail = '';
   private closed = false;
+  private readonly epoch = Date.now().toString(36);
+  private priceSeq = 0;
 
   constructor(options: LiveHubOptions) {
     this.options = options;
     this.state = options.apiKey ? 'idle' : 'unconfigured';
     this.detail = options.apiKey ? 'Waiting for subscriptions' : 'Twelve Data API key is not configured on the server';
     this.pingTimer = setInterval(() => this.pingClients(), 25_000);
-    this.wss.on('connection', (socket: WebSocket) => this.accept(socket));
   }
 
   get upstreamState(): UpstreamState {
@@ -54,8 +63,14 @@ export class LiveHub {
     return [...this.refs.keys()];
   }
 
-  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    this.wss.handleUpgrade(req, socket, head, (ws: WebSocket) => this.wss.emit('connection', ws, req));
+  canAccept(ip: string): boolean {
+    const ok = this.clients.size < (this.options.maxClients ?? 200) && (this.perIp.get(ip) ?? 0) < (this.options.maxClientsPerIp ?? 8);
+    if (!ok) this.stats.refusedConnections++;
+    return ok;
+  }
+
+  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, ip = req.socket.remoteAddress ?? 'unknown'): void {
+    this.wss.handleUpgrade(req, socket, head, (ws: WebSocket) => this.accept(ws, ip));
   }
 
   close(): void {
@@ -68,9 +83,10 @@ export class LiveHub {
     this.wss.close();
   }
 
-  private accept(socket: WebSocket): void {
-    const client: Client = { socket, symbols: new Set(), alive: true };
+  private accept(socket: WebSocket, ip: string): void {
+    const client: Client = { socket, symbols: new Set(), ip, alive: true, windowStart: Date.now(), messages: 0 };
     this.clients.add(client);
+    this.perIp.set(ip, (this.perIp.get(ip) ?? 0) + 1);
     this.stats.clients = this.clients.size;
     socket.on('pong', () => (client.alive = true));
     socket.on('message', (data: RawData) => this.onClientMessage(client, data));
@@ -81,12 +97,25 @@ export class LiveHub {
 
   private drop(client: Client): void {
     if (!this.clients.delete(client)) return;
+    const n = (this.perIp.get(client.ip) ?? 1) - 1;
+    if (n > 0) this.perIp.set(client.ip, n);
+    else this.perIp.delete(client.ip);
     for (const s of client.symbols) this.release(s);
     client.symbols.clear();
     this.stats.clients = this.clients.size;
   }
 
   private onClientMessage(client: Client, data: RawData): void {
+    const now = Date.now();
+    if (now - client.windowStart >= 10_000) {
+      client.windowStart = now;
+      client.messages = 0;
+    }
+    if (++client.messages > (this.options.maxMessagesPerWindow ?? 40)) {
+      this.stats.throttledClients++;
+      client.socket.close(1008, 'Too many messages');
+      return;
+    }
     let msg: { type?: unknown; symbol?: unknown };
     try {
       msg = JSON.parse(data.toString()) as { type?: unknown; symbol?: unknown };
@@ -102,6 +131,11 @@ export class LiveHub {
       if (client.symbols.has(symbol)) return;
       if (client.symbols.size >= (this.options.maxSymbolsPerClient ?? 4)) {
         this.send(client, { type: 'subscription', symbol, ok: false, detail: 'Too many simultaneous subscriptions' });
+        return;
+      }
+      if (!this.refs.has(symbol) && this.refs.size >= (this.options.maxUpstreamSymbols ?? 8)) {
+        this.stats.refusedSubscriptions++;
+        this.send(client, { type: 'subscription', symbol, ok: false, detail: 'Live capacity on this server is fully used; try again later' });
         return;
       }
       client.symbols.add(symbol);
@@ -224,6 +258,7 @@ export class LiveHub {
       const dayVolume = Number(msg.day_volume);
       this.broadcast(symbol, {
         type: 'price',
+        id: `${this.epoch}-${String(++this.priceSeq).padStart(12, '0')}`,
         symbol,
         price,
         time: ts < 1e12 ? ts * 1000 : ts,

@@ -33,7 +33,7 @@ export function normalizeBar(raw: RawBar): Candle | null {
     high: num(raw.high),
     low: num(raw.low),
     close: num(raw.close),
-    volume: raw.volume == null || raw.volume === '' ? 0 : num(raw.volume),
+    volume: raw.volume == null || raw.volume === '' ? null : num(raw.volume),
   };
   return isValidCandle(candle) ? candle : null;
 }
@@ -42,8 +42,7 @@ export function isValidCandle(c: Candle): boolean {
   return (
     Number.isFinite(c.time) &&
     [c.open, c.high, c.low, c.close].every((v) => Number.isFinite(v) && v > 0) &&
-    Number.isFinite(c.volume) &&
-    c.volume >= 0 &&
+    (c.volume === null || (Number.isFinite(c.volume) && c.volume >= 0)) &&
     c.high >= Math.max(c.open, c.close, c.low) &&
     c.low <= Math.min(c.open, c.close)
   );
@@ -75,7 +74,7 @@ export function tradeEvent(
   eventTime: number,
   arrivalTime: number,
   price: number,
-  volume: number,
+  volume: number | null,
   id: string | null = null,
 ): TradeEvent {
   return { kind: 'trade', id, symbol, source, eventTime, arrivalTime, price, volume };

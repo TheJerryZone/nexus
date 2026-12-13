@@ -14,6 +14,7 @@ export interface CandleGeometry {
   readonly lowY: number;
   readonly closeY: number;
   readonly volumeY: number;
+  readonly hasVolume: boolean;
   readonly up: boolean;
 }
 
