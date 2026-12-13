@@ -16,6 +16,7 @@ import { httpMarketApi } from '../data/market-api.ts';
 import { MarketFeed, type FeedQuote, type FeedStatus } from '../data/market-feed.ts';
 import { FlightRecorder, isSyntheticSource } from '../intelligence/flight-recorder.ts';
 import { analyzeVolatility, type VolatilityAnalysis } from '../intelligence/volatility.ts';
+import { VolatilityAlerts, VolatilityMemory, type VolAlert } from '../intelligence/vol-memory.ts';
 import { h, relativeTime, setText } from './dom.ts';
 
 const KIND_LABEL: Record<string, string> = { crypto: 'Crypto', forex: 'Forex', commodity: 'Commodities', stock: 'Stocks', etf: 'ETFs', index: 'Indices' };
@@ -48,6 +49,9 @@ export interface Workspace {
   interval(): Interval;
   dataVersion(): number;
   volatility(window: number): VolatilityAnalysis;
+  readonly memory: VolatilityMemory;
+  readonly alerts: VolatilityAlerts;
+  syncMemory(): VolAlert[];
   onChange(handler: () => void): () => void;
   setAutopsyHandler(handler: (time: number) => void): void;
   openAutopsy(time: number): void;
@@ -118,6 +122,27 @@ export function createWorkspace(): Workspace {
   let autopsyHandler: ((time: number) => void) | null = null;
   const volCache = new Map<number, { version: number; analysis: VolatilityAnalysis }>();
   const listeners = new Set<() => void>();
+  const memory = new VolatilityMemory();
+  const alerts = new VolatilityAlerts();
+  let memoryKey = '';
+  let memoryVersion = -1;
+  let memoryAt = 0;
+  const syncMemory = (): VolAlert[] => {
+    const key = `${meta.symbol}|${interval.id}`;
+    if (key !== memoryKey) {
+      memoryKey = key;
+      memory.configure({ intervalMs: interval.ms, session: meta.session ?? 'continuous' });
+      memory.clear();
+      alerts.reset();
+    }
+    memoryVersion = version;
+    memoryAt = Date.now();
+    memory.update(chart.getAllCandles(), memoryAt);
+    return alerts.evaluate(memory);
+  };
+  listeners.add(() => {
+    if (version !== memoryVersion && Date.now() - memoryAt >= 500) syncMemory();
+  });
 
   const notify = () => {
     version++;
@@ -264,6 +289,9 @@ export function createWorkspace(): Workspace {
       volCache.set(window, { version, analysis });
       return analysis;
     },
+    memory,
+    alerts,
+    syncMemory,
     onChange(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);

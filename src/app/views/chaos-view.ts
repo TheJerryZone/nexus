@@ -1,3 +1,4 @@
+import { regimeDrift } from '../../intelligence/vol-memory.ts';
 import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
 import { DEFAULT_CONFIG, DEFAULT_THEME, formatPrice, formatVolume, type Candle, type ProcessingOutcome, type ProcessorCounters } from '../../core/index.ts';
 import { FlightRecorder } from '../../intelligence/flight-recorder.ts';
@@ -409,6 +410,32 @@ export function createChaosView(): ChaosView {
     return h('div', { class: 'entry-inspector' }, h('p', { class: 'entry-label', text: e.label }), h('dl', { class: 'kv mono' }, ...rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])), open);
   };
 
+  const volatilityCheck = () => {
+    const actual = chart.getAllCandles();
+    const truth = actual.map((c) => theLab.truthCandle(c.time) ?? c);
+    const d = regimeDrift(actual, truth, { intervalMs: theLab.interval.ms, window: 10 });
+    const line = (s: typeof d.actual) => (s.ready ? `${s.level}, ${s.direction}, ${s.value!.toFixed(3)}% per candle` : (s.reason ?? 'not enough candles'));
+    return h(
+      'details',
+      { class: 'chaos-details' },
+      h('summary', { text: 'Volatility regime on the synthetic stream' }),
+      h('p', { class: 'inspect-note', text: 'SYNTHETIC DATA. Volatility Memory’s classifier run on this Chaos stream only, comparing the candles the engine built with the fault-free source. It never reads or changes market data.' }),
+      h(
+        'dl',
+        { class: 'kv mono' },
+        ...(
+          [
+            ['Regime from engine candles', line(d.actual)],
+            ['Regime from source candles', line(d.truth)],
+            ['Candles compared', String(d.compared)],
+            ['Candles classified differently', String(d.levelMismatches)],
+            ['Largest volatility difference', `${d.maxValueDiffPct.toFixed(2)}%`],
+          ] as [string, string][]
+        ).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]),
+      ),
+    );
+  };
+
   const renderInvestigation = () => {
     const run = selectedRun();
     if (!run) {
@@ -432,6 +459,7 @@ export function createChaosView(): ChaosView {
       h('h2', { class: 'inspect-title', text: 'Injected faults and recovery actions' }),
       h('ol', { class: 'action-list mono' }, ...run.notes.map((n) => h('li', { class: 'note', text: n })), ...run.actions.map((a) => h('li', {}, h('span', { class: 'f-time', text: clockText(a.at) }), h('span', { text: a.text })))),
       counterDiff(run),
+      volatilityCheck(),
       selectedEntry ? '' : h('h2', { class: 'inspect-title', text: 'Selected event' }),
       selectedEntry ? '' : entryInspector(),
       h(
