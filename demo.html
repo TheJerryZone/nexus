@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEXUS Core — Engine Demonstration</title>
+  </head>
+  <body>
+    <main class="demo">
+      <header class="demo-bar">
+        <div class="demo-brand"><strong>NEXUS Core</strong><span>Standalone engine demonstration · synthetic data</span></div>
+        <div class="demo-controls" role="toolbar" aria-label="Chart controls">
+          <div class="seg" data-group="type">
+            <button data-type="candles" aria-pressed="true">Candles</button>
+            <button data-type="line" aria-pressed="false">Line</button>
+          </div>
+          <div class="seg" data-group="interval"></div>
+          <button id="live" aria-pressed="true">Streaming</button>
+          <button id="stress">Load 100k bars</button>
+        </div>
+      </header>
+      <section class="demo-chart" id="chart"></section>
+      <footer class="demo-readout" id="readout" aria-live="polite">Hover or tap a candle to inspect it.</footer>
+    </main>
+    <script type="module" src="/src/demo.ts"></script>
+  </body>
+</html>

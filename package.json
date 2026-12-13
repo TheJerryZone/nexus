@@ -1,0 +1,31 @@
+{
+  "name": "nexus",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,blue \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "node --watch server/index.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server/index.ts",
+    "typecheck": "tsc -p . && tsc -p src/core",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "concurrently": "^10.1.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "animejs": "^5.0.1",
+    "gsap": "^3.15.1",
+    "motion": "^15.0.2",
+    "ws": "^8.23.2"
+  },
+  "private": true,
+  "type": "module"
+}
