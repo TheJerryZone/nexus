@@ -57,7 +57,7 @@ export class ViewportController {
     const studyHeight = hasStudy ? Math.round(timeAxisTop * this.config.studyRatio) : 0;
     const mainHeight = timeAxisTop - studyHeight;
     const volumeHeight = hasVolume ? Math.round(mainHeight * this.config.volumeRatio) : 0;
-    const header = Math.round(Math.min(Math.max(0, this.config.headerHeight), mainHeight * 0.3));
+    const header = Math.round(Math.min(Math.max(0, this.config.headerHeight), mainHeight * 0.4));
     return {
       width: this.widthPx,
       height: this.heightPx,

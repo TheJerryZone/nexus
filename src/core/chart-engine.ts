@@ -812,7 +812,7 @@ export class ChartEngine {
           ],
         }
       : null;
-    return { width: layout.width, height: layout.height, plotWidth: layout.plotWidth, theme, crosshair, legend, legendTop: 30 };
+    return { width: layout.width, height: layout.height, plotWidth: layout.plotWidth, theme, crosshair, legend: layout.main.top >= 40 ? legend : null, legendTop: 30 };
   }
 
   emitViewportIfChanged(): void {

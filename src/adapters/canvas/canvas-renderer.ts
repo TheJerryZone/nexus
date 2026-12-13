@@ -360,7 +360,7 @@ export class CanvasRenderer {
   }
 
   private drawTitle(f: SceneFrame): void {
-    if (!f.title) return;
+    if (!f.title || f.main.top < 26) return;
     const ctx = this.sctx;
     ctx.font = `600 12px ${f.theme.fontFamily}`;
     ctx.textBaseline = 'middle';
