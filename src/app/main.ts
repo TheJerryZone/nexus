@@ -64,11 +64,12 @@ const sheetLinks = DESTINATIONS.map((d) => h('a', { href: `#/${d.id}`, class: 's
 const sheet = h('div', { class: 'sheet', id: 'more-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'All destinations', hidden: true }, h('div', { class: 'sheet-grip', 'aria-hidden': 'true' }), ...sheetLinks);
 const sheetScrim = h('div', { class: 'scrim', hidden: true });
 const viewTitle = h('div', { class: 'view-title' });
+const skipLink = h('a', { class: 'skip-link', href: '#main', text: 'Skip to content' });
 const pageHeading = h('h1', { class: 'sr-only' });
 const viewDesc = h('p', { class: 'view-desc' });
 
 app.append(
-  h('a', { class: 'skip-link', href: '#main', text: 'Skip to content' }),
+  skipLink,
   h(
     'nav',
     { class: 'sidebar', 'aria-label': 'Primary' },
@@ -100,6 +101,22 @@ moreBtn.addEventListener('click', () => {
   (sheet.querySelector('[aria-current="page"]') as HTMLElement | null ?? sheetLinks[0]).focus();
 });
 sheetScrim.addEventListener('click', () => closeSheet());
+sheet.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const first = sheetLinks[0];
+  const last = sheetLinks[sheetLinks.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+skipLink.addEventListener('click', (e) => {
+  e.preventDefault();
+  main.focus();
+});
 sheet.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('a')) closeSheet(false);
 });

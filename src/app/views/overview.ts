@@ -76,7 +76,7 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     change.className = `ov-change mono ${pct === null ? '' : pct >= 0 ? 'up' : 'down'}`;
     pill.dataset.phase = s.phase;
     setText(pill.querySelector('.label')!, PHASE_LABEL[s.phase]);
-    setText(updated, q ? `${iv.label} candles · updated ${relativeTime(s.lastEventAt ?? q.time)}` : s.detail);
+    setText(updated, q ? `${iv.label} candles · updated ${relativeTime(ws.feed.lastLiveAt ?? q.time)}` : s.detail);
     const recent = candles.slice(-160);
     drawSpark(spark, recent.map((k) => k.close - Math.min(...recent.map((x) => x.low))), pct !== null && pct < 0 ? '#f97362' : '#22d3ee');
     if (recent.length) {

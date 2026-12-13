@@ -1,4 +1,5 @@
-import { formatDateTime, formatPrice, formatVolume, type ProcessingOutcome, type ProcessingRecord } from '../../core/index.ts';
+import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
+import { DEFAULT_THEME, formatDateTime, formatPrice, formatVolume, type ProcessingOutcome, type ProcessingRecord } from '../../core/index.ts';
 import { formatDuration } from '../../intelligence/format.ts';
 import { h, setText } from '../dom.ts';
 import { candleDiff, chip, definitionList, OUTCOME_COLOR, section } from '../widgets.ts';
@@ -28,6 +29,11 @@ export const flightRecorderDestination: WorkspaceDestination = {
     ws.slots.timeline.hidden = false;
 
     let selectedSeq: number | null = null;
+    let recon: NexusChart | null = null;
+    const dropRecon = () => {
+      recon?.destroy();
+      recon = null;
+    };
     let candleFilter: number | null = null;
     let onlyCandle = false;
     let lastVersion = -1;
@@ -86,6 +92,8 @@ export const flightRecorderDestination: WorkspaceDestination = {
       const later = r.candleTime !== null ? ws.recorder.forCandle(r.candleTime).filter((x) => x.seq > r.seq && x.before !== x.after).length : 0;
       const autopsy = h('button', { type: 'button', class: 'btn btn-accent', text: 'Open Candle Autopsy' });
       autopsy.addEventListener('click', () => r.candleTime !== null && ws.openAutopsy(r.candleTime));
+      const reconHost = h('div', { class: 'recon-chart' });
+      dropRecon();
       detail.replaceChildren(
         h('p', { class: 'detail-reason', text: r.reason }),
         definitionList(rows),
@@ -100,8 +108,18 @@ export const flightRecorderDestination: WorkspaceDestination = {
           ['Later changes', `${later} subsequent update${later === 1 ? '' : 's'}`],
           ['Candle', r.candleTime !== null ? formatDateTime(r.candleTime, iv.ms) : '—'],
         ]),
+        h('h3', { class: 'sub-title', text: `Chart as it stood after record #${r.seq}` }),
+        reconHost,
         r.candleTime !== null ? autopsy : '',
       );
+      recon = createChart(reconHost, {
+        theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" },
+        ariaLabel: `Reconstructed chart after record ${r.seq}`,
+      });
+      recon.setSeries(ws.meta(), iv, state);
+      recon.setBadge({ label: `RECONSTRUCTED #${r.seq}`, color: '#f59e0b' });
+      if (state.length) recon.setVisibleRange(state[Math.max(0, state.length - 80)].time, state[state.length - 1].time);
+      if (r.candleTime !== null && state.some((k) => k.time === r.candleTime)) recon.select(r.candleTime);
     };
 
     const drawHistogram = () => {
@@ -208,6 +226,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       }),
       ws.chart.subscribe('reset', () => {
         selectedSeq = null;
+        dropRecon();
         detail.replaceChildren(h('p', { class: 'inspect-note', text: 'Select a record to see its effect.' }));
       }),
     ];
@@ -217,6 +236,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         for (const off of offs) off();
         if (timer) clearTimeout(timer);
         ro.disconnect();
+        dropRecon();
         ws.chart.setOverlays({ markers: [] });
       },
     };

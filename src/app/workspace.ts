@@ -153,7 +153,7 @@ export function createWorkspace(): Workspace {
     pill.title = s.detail;
     setText(statusDetail, s.detail);
     const q = feed.quote;
-    setText(updated, q ? `Last price ${new Date(q.time).toLocaleTimeString()} · ${relativeTime(s.lastEventAt ?? q.time)}` : '');
+    setText(updated, q ? `Last price ${new Date(q.time).toLocaleTimeString()} · ${relativeTime(feed.lastLiveAt ?? q.time)}` : '');
     const c = chart.getCounters();
     setText(footer, `${meta.symbol} · ${interval.label} · ${chart.getAllCandles().length} candles · ${c.received} events · ${c.duplicates} duplicates · ${c.late} late · ${c.reconciled} reconciled · history ${relativeTime(s.lastHistoryAt)}`);
   };
@@ -218,6 +218,7 @@ export function createWorkspace(): Workspace {
   inspectorToggle.addEventListener('click', () => setExpanded(inspector.dataset.expanded !== 'true'));
   inspectorToggle.addEventListener('pointerdown', (e) => {
     dragStart = e.clientY;
+    suppressClick = false;
     inspectorToggle.setPointerCapture?.(e.pointerId);
   });
   inspectorToggle.addEventListener('pointerup', (e) => {

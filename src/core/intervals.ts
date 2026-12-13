@@ -1,4 +1,4 @@
-import type { Interval } from './types.ts';
+import type { Candle, Interval } from './types.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -20,6 +20,18 @@ export function intervalById(id: string): Interval {
   const found = INTERVALS.find((i) => i.id === id);
   if (!found) throw new Error(`Unsupported interval ${id}`);
   return found;
+}
+
+export function alignCandles(candles: readonly Candle[], interval: Interval): Candle[] {
+  const out: Candle[] = [];
+  for (const c of [...candles].sort((a, b) => a.time - b.time)) {
+    const time = bucketStart(c.time, interval);
+    const prev = out[out.length - 1];
+    if (prev && prev.time === time) {
+      out[out.length - 1] = { time, open: prev.open, high: Math.max(prev.high, c.high), low: Math.min(prev.low, c.low), close: c.close, volume: prev.volume + c.volume };
+    } else out.push(time === c.time ? c : { ...c, time });
+  }
+  return out;
 }
 
 export function bucketStart(time: number, interval: Interval): number {

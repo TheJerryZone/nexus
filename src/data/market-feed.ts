@@ -1,5 +1,5 @@
 import type { NexusChart } from '../adapters/canvas/index.ts';
-import { SubscriptionManager, tradeEvent, type Interval, type SymbolMeta, type TradeEvent } from '../core/index.ts';
+import { alignCandles, SubscriptionManager, tradeEvent, type Interval, type SymbolMeta, type TradeEvent } from '../core/index.ts';
 import type { LiveSource, StreamStatus } from './live-stream.ts';
 import { ApiError, type MarketApi } from './market-api.ts';
 import type { QuotePayload } from './wire.ts';
@@ -104,6 +104,10 @@ export class MarketFeed {
     return this.current;
   }
 
+  get lastLiveAt(): number | null {
+    return this.lastEventAt;
+  }
+
   get quote(): FeedQuote | null {
     return this.quoteState;
   }
@@ -174,7 +178,7 @@ export class MarketFeed {
       .history(meta.symbol, interval.id, this.options.historySize ?? 600, this.abort?.signal)
       .then((payload) => {
         if (gen !== this.generation) return;
-        this.target.setSeries(meta, interval, payload.bars, { source: 'historical', asOf: payload.fetchedAt });
+        this.target.setSeries(meta, interval, alignCandles(payload.bars, interval), { source: 'historical', asOf: payload.fetchedAt });
         this.target.setLoading(null);
         if (!payload.bars.length) this.target.setEmptyMessage(`No historical data returned for ${meta.symbol} · ${interval.label}`);
         this.ready = true;
@@ -255,7 +259,7 @@ export class MarketFeed {
     try {
       const payload = await this.api.history(meta.symbol, interval.id, Math.min(Math.max(size, 10), 5000), this.abort?.signal);
       if (gen !== this.generation || payload.stale) return;
-      this.target.loadHistory(payload.bars, { source: 'historical', asOf: payload.fetchedAt, reconcile: true });
+      this.target.loadHistory(alignCandles(payload.bars, interval), { source: 'historical', asOf: payload.fetchedAt, reconcile: true });
       this.lastHistoryAt = payload.fetchedAt;
       if (kind === 'backfill') this.stats.backfills++;
       else this.stats.reconciles++;

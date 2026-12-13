@@ -130,3 +130,17 @@ describe('stress and performance', () => {
     expect(() => engine.buildScene()).not.toThrow();
   });
 });
+
+describe('alignCandles', () => {
+  it('snaps provider bars onto engine buckets and merges collisions', async () => {
+    const { alignCandles, bucketStart } = await import('../src/core/index.ts');
+    const week = intervalById('1week');
+    const thursday = Date.UTC(2026, 0, 1);
+    const bars = [0, 1, 2].map((i) => ({ time: thursday + i * 7 * 86_400_000, open: 10 + i, high: 12 + i, low: 9 + i, close: 11 + i, volume: 100 }));
+    const aligned = alignCandles(bars, week);
+    expect(aligned).toHaveLength(3);
+    for (const c of aligned) expect(bucketStart(c.time, week)).toBe(c.time);
+    const merged = alignCandles([{ time: 0, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 }, { time: 30_000, open: 1.5, high: 3, low: 1, close: 2, volume: 2 }], interval);
+    expect(merged).toEqual([{ time: 0, open: 1, high: 3, low: 0.5, close: 2, volume: 3 }]);
+  });
+});

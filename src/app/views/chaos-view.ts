@@ -207,6 +207,7 @@ export function createChaosView(): ChaosView {
   scenarioGrid.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-scenario]');
     if (!b) return;
+    if (theLab.available(b.dataset.scenario as ChaosScenario) !== null) return;
     theLab.run(b.dataset.scenario as ChaosScenario);
     if (!theLab.running) theLab.start();
     renderLink(theLab.link);
