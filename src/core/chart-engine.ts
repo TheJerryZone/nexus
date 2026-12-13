@@ -117,6 +117,7 @@ const SOURCE_BADGES: Record<DataSource, { label: string; color: string }> = {
 };
 
 const QUALITY_LOG_SIZE = 500;
+const MAX_HELD_EVENTS = 50_000;
 
 function pointLowerBound(points: readonly LinePoint[], time: number): number {
   let lo = 0;
@@ -168,6 +169,10 @@ export class ChartEngine {
   private badgeOverride: { label: string; color: string } | null = null;
   private lastViewport = '';
   private destroyed = false;
+  private holdOn = false;
+  private held: ({ readonly events: readonly MarketEvent[] } | { readonly candles: readonly Candle[]; readonly options: HistoryOptions })[] = [];
+  private heldEvents = 0;
+  private heldDropped = 0;
 
   constructor(config: Partial<ChartConfig> = {}, host: EngineHost | null = null, interval: Interval = intervalById('1min')) {
     this.config = { ...DEFAULT_CONFIG, ...config, theme: { ...DEFAULT_THEME, ...config.theme } };
@@ -237,6 +242,7 @@ export class ChartEngine {
     this.state.interval = interval;
     this.state.selectedTime = null;
     this.state.replayCursor = null;
+    this.clearHold();
     this.state.overlays = EMPTY_OVERLAYS;
     this.hoverIndex = -1;
     this.processor.reset(interval, meta.session ?? 'continuous');
@@ -250,6 +256,10 @@ export class ChartEngine {
 
   loadHistory(candles: readonly Candle[], options: HistoryOptions = {}): ProcessingRecord[] {
     if (!this.state.meta) return [];
+    if (this.holdOn) {
+      this.hold({ candles: candles.slice(), options }, candles.length);
+      return [];
+    }
     const reconcile = options.reconcile ?? this.store.length > 0;
     const anchor = this.captureAnchor();
     const records = this.ingestBars(candles, options.source ?? 'historical', options.asOf, reconcile);
@@ -275,6 +285,10 @@ export class ChartEngine {
   pushEvents(events: readonly MarketEvent[]): ProcessingRecord[] {
     const meta = this.state.meta;
     if (!meta || this.destroyed) return [];
+    if (this.holdOn) {
+      this.hold({ events: events.slice() }, events.length);
+      return [];
+    }
     const follow = this.viewport.time.isFollowing();
     const anchor = this.captureAnchor();
     const out: ProcessingRecord[] = [];
@@ -289,6 +303,44 @@ export class ChartEngine {
     return out;
   }
 
+  setReplayHold(on: boolean): void {
+    if (on === this.holdOn || this.destroyed) return;
+    this.holdOn = on;
+    if (on) {
+      this.heldDropped = 0;
+      return;
+    }
+    const queue = this.held;
+    this.held = [];
+    this.heldEvents = 0;
+    for (const item of queue) {
+      if ('events' in item) this.pushEvents(item.events);
+      else this.loadHistory(item.candles, item.options);
+    }
+  }
+
+  replayHold(): { readonly active: boolean; readonly held: number; readonly dropped: number } {
+    return { active: this.holdOn, held: this.heldEvents, dropped: this.heldDropped };
+  }
+
+  private hold(item: (typeof this.held)[number], size: number): void {
+    this.held.push(item);
+    this.heldEvents += size;
+    while (this.heldEvents > MAX_HELD_EVENTS && this.held.length > 1) {
+      const dropped = this.held.shift()!;
+      const n = 'events' in dropped ? dropped.events.length : dropped.candles.length;
+      this.heldEvents -= n;
+      this.heldDropped += n;
+    }
+  }
+
+  private clearHold(): void {
+    this.holdOn = false;
+    this.held = [];
+    this.heldEvents = 0;
+    this.heldDropped = 0;
+  }
+
   private acceptsSource(source: DataSource): boolean {
     const synthetic = (s: DataSource | undefined) => s === 'synthetic' || s === 'chaos';
     return !synthetic(source) || synthetic(this.state.meta?.source);
@@ -298,6 +350,7 @@ export class ChartEngine {
     this.state.interval = interval;
     this.state.selectedTime = null;
     this.state.replayCursor = null;
+    this.clearHold();
     this.hoverIndex = -1;
     this.processor.reset(interval);
     this.subs.emit('reset', { meta: this.state.meta, interval });
@@ -660,7 +713,7 @@ export class ChartEngine {
 
     const replayX = this.state.replayCursor !== null && count > 0 ? time.indexToX(count - 1) + half : null;
     const meta = this.state.meta;
-    const badge = this.state.replayCursor !== null ? { label: 'REPLAY', color: '#c084fc' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
+    const badge = this.state.replayCursor !== null ? { label: meta && (meta.source === 'synthetic' || meta.source === 'chaos') ? 'SYNTHETIC REPLAY' : 'REPLAY', color: '#c084fc' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
 
     return {
       width: layout.width,

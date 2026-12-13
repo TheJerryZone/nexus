@@ -2,6 +2,7 @@ import { regimeDrift } from '../../intelligence/vol-memory.ts';
 import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
 import { DEFAULT_CONFIG, DEFAULT_THEME, formatPrice, formatVolume, type Candle, type ProcessingOutcome, type ProcessorCounters } from '../../core/index.ts';
 import { FlightRecorder } from '../../intelligence/flight-recorder.ts';
+import { REPLAY_SPEEDS, ReplayController } from '../../intelligence/replay.ts';
 import { investigate } from '../investigation.ts';
 import {
   ChaosLab,
@@ -106,6 +107,15 @@ export function createChaosView(): ChaosView {
   const resetBtn = h('button', { type: 'button', class: 'btn', text: 'Reset', title: 'Rebuild the synthetic stream from the seed. Market data is never touched.' });
   const controlNote = h('p', { class: 'control-note', role: 'status', 'aria-live': 'polite' });
 
+  const rpStart = h('button', { type: 'button', class: 'btn', text: 'Replay selected run', title: 'Step through the candles of the selected completed experiment. Synthetic data only.' });
+  const rpPlay = h('button', { type: 'button', class: 'btn', text: 'Play' });
+  const rpBack = h('button', { type: 'button', class: 'btn', text: '−1', 'aria-label': 'Back one candle' });
+  const rpFwd = h('button', { type: 'button', class: 'btn', text: '+1', 'aria-label': 'Forward one candle' });
+  const rpSpeed = h('select', { class: 'fr-select', 'aria-label': 'Synthetic replay speed' }, ...REPLAY_SPEEDS.map((v) => h('option', { value: v, text: `${v}×` })));
+  const rpScrub = h('input', { type: 'range', class: 'scrubber', min: 0, max: 0, step: 1, value: 0, 'aria-label': 'Synthetic replay position' });
+  const rpLabel = h('span', { class: 'mono rp-label', role: 'status', 'aria-live': 'polite' });
+  const rpBar = h('div', { class: 'chaos-replay' }, h('span', { class: 'synth-badge', text: 'SYNTHETIC' }), rpStart, rpBack, rpPlay, rpFwd, rpSpeed, rpScrub, rpLabel);
+
   const timeline = h('canvas', { class: 'chaos-timeline', tabindex: '0', role: 'img', 'aria-label': 'Chaos timeline. Use left and right arrow keys to move between events.' });
   const tlRange = h('span', { class: 'mono tl-range' });
   const tlCaption = h('p', { class: 'tl-caption mono' });
@@ -152,6 +162,7 @@ export function createChaosView(): ChaosView {
         'div',
         { class: 'chaos-main' },
         chartHost,
+        rpBar,
         h('div', { class: 'chaos-tl' }, h('div', { class: 'tl-head' }, h('h2', { class: 'inspect-title', text: 'Chaos timeline' }), tlRange), timeline, tlCaption),
         kpis,
       ),
@@ -166,6 +177,42 @@ export function createChaosView(): ChaosView {
     theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" },
     ariaLabel: 'Chaos Lab synthetic test chart',
   });
+  const runReplay = new ReplayController({ setReplayCursor: (t) => chart.setReplayCursor(t), getAllCandles: () => chart.getAllCandles(), setReplayHold: (on) => chart.setReplayHold(on) });
+  let replayRunId: number | null = null;
+  let replayResume = false;
+  const exitRunReplay = () => {
+    if (!runReplay.state.active) return;
+    runReplay.exit();
+    replayRunId = null;
+    chart.resetView();
+    if (replayResume && !theLab.running) theLab.resume();
+    replayResume = false;
+  };
+  const renderRunReplay = () => {
+    const s = runReplay.state;
+    const target = selectedRun();
+    const busy = theLab.activeRun?.phase === 'running';
+    setText(rpStart, s.active ? 'Exit replay' : 'Replay selected run');
+    rpStart.disabled = !s.active && (!target || target.phase === 'running' || busy);
+    for (const b of [rpPlay, rpBack, rpFwd]) b.disabled = !s.active;
+    rpScrub.disabled = !s.active;
+    rpSpeed.value = String(s.speed);
+    setText(rpPlay, s.playing ? 'Pause' : 'Play');
+    rpScrub.min = String(s.startIndex);
+    rpScrub.max = String(Math.max(s.startIndex, s.endIndex));
+    if (document.activeElement !== rpScrub) rpScrub.value = String(s.active ? s.index : 0);
+    const run = theLab.history.find((r) => r.id === replayRunId);
+    setText(
+      rpLabel,
+      s.active && s.cursor !== null
+        ? `Synthetic replay of run #${run?.id ?? '—'} ${run?.label ?? ''} · candle ${clockText(s.cursor)} UTC · ${s.index - s.startIndex + 1} of ${s.endIndex - s.startIndex + 1} · stream paused`
+        : busy
+          ? 'Available when the running experiment has finished.'
+          : target
+            ? `Replays the synthetic candles of run #${target.id} on this chart only.`
+            : 'Run an experiment to replay it.',
+    );
+  };
   const recorder = new FlightRecorder();
   const recorderOffs = [
     chart.subscribe('reset', ({ meta, interval }) =>
@@ -255,6 +302,7 @@ export function createChaosView(): ChaosView {
     repeatBtn.disabled = !target || !!target.error || (active?.phase === 'running');
     setText(pauseBtn, theLab.running ? 'Pause' : 'Resume');
     pauseBtn.setAttribute('aria-pressed', String(!theLab.running));
+    renderRunReplay();
     setText(controlNote, reason ? reason : active ? `Run #${active.id} ${active.label} is ${active.phase}.` : theLab.running ? 'Ready. The stream is running.' : 'Ready. The stream is paused; running an experiment resumes it.');
     linkPill.dataset.phase = theLab.link === 'connected' ? 'live' : theLab.link === 'disconnected' ? 'error' : 'reconnecting';
     setText(linkPill.querySelector('.label')!, theLab.link === 'connected' ? 'Link up' : theLab.link === 'disconnected' ? 'Disconnected' : 'Recovering');
@@ -678,6 +726,7 @@ export function createChaosView(): ChaosView {
     renderControls();
   });
   runBtn.addEventListener('click', () => {
+    exitRunReplay();
     if (theLab.available(selected) !== null) return;
     const run = theLab.run(selected, configFor(selected));
     selectedRunId = run.id;
@@ -690,6 +739,11 @@ export function createChaosView(): ChaosView {
     renderAll();
   });
   pauseBtn.addEventListener('click', () => {
+    if (runReplay.state.active) {
+      exitRunReplay();
+      renderControls();
+      return;
+    }
     if (theLab.running) {
       theLab.pause();
       userPaused = true;
@@ -704,6 +758,7 @@ export function createChaosView(): ChaosView {
     renderAll();
   });
   repeatBtn.addEventListener('click', () => {
+    exitRunReplay();
     const target = selectedRun();
     if (!target) return;
     const run = theLab.replay(target.id);
@@ -713,7 +768,33 @@ export function createChaosView(): ChaosView {
     feedRows.length = 0;
     renderAll();
   });
+  rpStart.addEventListener('click', () => {
+    if (runReplay.state.active) {
+      exitRunReplay();
+      renderAll();
+      return;
+    }
+    const target = selectedRun();
+    if (!target || target.phase === 'running' || theLab.activeRun?.phase === 'running') return;
+    replayResume = theLab.running;
+    theLab.pause();
+    const ms = theLab.interval.ms;
+    runReplay.seekTime(target.startedAt - ms * 3);
+    const from = runReplay.indexAt(target.startedAt - ms * 3);
+    const to = runReplay.indexAt((target.settledAt ?? theLab.simNow) + ms);
+    replayRunId = target.id;
+    runReplay.setRange(from, to);
+    const candles = runReplay.candles();
+    if (candles.length) chart.setVisibleRange(candles[Math.max(0, from - 30)].time, candles[Math.min(candles.length - 1, to + 5)].time);
+    renderControls();
+  });
+  rpPlay.addEventListener('click', () => runReplay.toggle());
+  rpBack.addEventListener('click', () => runReplay.step(-1));
+  rpFwd.addEventListener('click', () => runReplay.step(1));
+  rpSpeed.addEventListener('change', () => runReplay.setSpeed(Number(rpSpeed.value)));
+  rpScrub.addEventListener('input', () => runReplay.seekIndex(Number(rpScrub.value)));
   resetBtn.addEventListener('click', () => {
+    exitRunReplay();
     const seed = Math.max(1, Math.min(999_999, Math.round(Number(seedInput.value)) || theLab.seed));
     theLab.reset(seed);
     seedInput.value = String(theLab.seed);
@@ -801,6 +882,13 @@ export function createChaosView(): ChaosView {
     theLab.on('link', () => renderControls()),
     theLab.on('tick', schedule),
     theLab.on('reset', () => chart.setOverlays({ regions: [], markers: [] })),
+    runReplay.on(renderRunReplay),
+    chart.subscribe('reset', () => {
+      if (!runReplay.state.active) return;
+      runReplay.exit();
+      replayRunId = null;
+      replayResume = false;
+    }),
   ];
   renderDetail();
   renderParams();
@@ -813,10 +901,11 @@ export function createChaosView(): ChaosView {
     recorder,
     show() {
       root.hidden = false;
-      if (!userPaused) theLab.start();
+      if (!userPaused && !runReplay.state.active) theLab.start();
       renderAll();
     },
     hide() {
+      runReplay.pause();
       root.hidden = true;
     },
     destroy() {
@@ -824,6 +913,8 @@ export function createChaosView(): ChaosView {
       for (const off of recorderOffs) off();
       if (frameTimer) clearTimeout(frameTimer);
       ro.disconnect();
+      runReplay.exit();
+      runReplay.destroy();
       theLab.destroy();
       chart.destroy();
       root.remove();

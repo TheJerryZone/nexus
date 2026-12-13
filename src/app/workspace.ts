@@ -52,6 +52,7 @@ export interface Workspace {
   readonly memory: VolatilityMemory;
   readonly alerts: VolatilityAlerts;
   syncMemory(): VolAlert[];
+  open(symbol: string, intervalId: string): boolean;
   onChange(handler: () => void): () => void;
   setAutopsyHandler(handler: (time: number) => void): void;
   openAutopsy(time: number): void;
@@ -292,6 +293,16 @@ export function createWorkspace(): Workspace {
     memory,
     alerts,
     syncMemory,
+    open(symbol, intervalId) {
+      const next = findSymbol(symbol);
+      const iv = INTERVALS.find((i) => i.id === intervalId);
+      if (!next || !iv) return false;
+      if (next.symbol === meta.symbol && iv.id === interval.id) return true;
+      meta = next;
+      interval = iv;
+      load();
+      return true;
+    },
     onChange(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);

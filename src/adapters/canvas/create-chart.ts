@@ -62,6 +62,8 @@ export interface NexusChart {
   select(time: number | null): CandleInfo | null;
   selectRelative(step: number): CandleInfo | null;
   setReplayCursor(time: number | null): void;
+  setReplayHold(on: boolean): void;
+  getReplayHold(): { readonly active: boolean; readonly held: number; readonly dropped: number };
   setOverlays(overlays: Partial<Overlays>): void;
   setStudy(study: Study | null): void;
   setLoading(message: string | null): void;
@@ -173,6 +175,8 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
     select: (time) => guard(() => engine.select(time), null),
     selectRelative: (step) => guard(() => engine.selectRelative(step), null),
     setReplayCursor: (time) => guard(() => engine.setReplayCursor(time), undefined),
+    setReplayHold: (on) => guard(() => engine.setReplayHold(on), undefined),
+    getReplayHold: () => engine.replayHold(),
     setOverlays: (o) => guard(() => engine.setOverlays(o), undefined),
     setStudy: (s) => guard(() => engine.setStudy(s), undefined),
     setLoading: (m) => guard(() => engine.setLoading(m), undefined),
