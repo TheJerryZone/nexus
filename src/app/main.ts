@@ -5,6 +5,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './styles.css';
 import { createAutopsyDrawer } from './autopsy.ts';
+import { createBriefDrawer } from './brief.ts';
 import { flightRecorderDestination } from './destinations/flight-recorder.ts';
 import { liveDestination } from './destinations/live.ts';
 import { timeMachineDestination } from './destinations/time-machine.ts';
@@ -63,6 +64,8 @@ const app = document.getElementById('app')!;
 const ws: Workspace = createWorkspace();
 const drawer = createAutopsyDrawer(ws, document.body);
 ws.setAutopsyHandler((t) => drawer.open(t));
+const brief = createBriefDrawer(ws, document.body);
+ws.setExplainHandler(() => brief.open());
 installTooltips();
 setSyntheticForensics(() => (chaos ? { recorder: chaos.recorder, chart: chaos.chart, meta: () => chaos!.chart.getState().meta ?? CHAOS_META, interval: () => chaos!.chart.getState().interval } : null));
 

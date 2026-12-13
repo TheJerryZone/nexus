@@ -57,6 +57,7 @@ export interface Workspace {
   setAsOf(time: number | null): void;
   setQuoteHidden(on: boolean): void;
   onChange(handler: () => void): () => void;
+  setExplainHandler(handler: () => void): void;
   setAutopsyHandler(handler: (time: number) => void): void;
   openAutopsy(time: number): void;
   destroy(): void;
@@ -82,6 +83,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     h('button', { type: 'button', role: 'radio', 'data-type': 'candles', 'aria-checked': 'true', text: 'Candles', title: 'Candlestick chart' }),
     h('button', { type: 'button', role: 'radio', 'data-type': 'line', 'aria-checked': 'false', text: 'Line', title: 'Line chart of closes' }),
   );
+  const explainBtn = h('button', { type: 'button', class: 'tool-btn explain-btn', title: 'Explain the move on screen: price, volatility, data integrity and precedent', text: 'Explain this view' });
   const resetBtn = h('button', { type: 'button', class: 'tool-btn', title: 'Reset zoom and follow the latest candle', text: 'Reset view' });
 
   const name = h('div', { class: 'ticker-name' });
@@ -108,7 +110,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
       h('div', { class: 'ticker-quote' }, price, change),
       h('div', { class: 'ticker-meta' }, pill, statusDetail, updated, liveBtn),
     ),
-    h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg, resetBtn),
+    h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg, resetBtn, explainBtn),
     h('div', { class: 'ws-body' }, h('div', { class: 'ws-main' }, chartHost, timeline), inspector),
     footer,
   );
@@ -128,6 +130,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
   let version = 0;
   let notifyFrame = 0;
   let autopsyHandler: ((time: number) => void) | null = null;
+  let explainHandler: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const memory = new VolatilityMemory((saved.volatility ?? {}) as Partial<MemoryConfig>);
   const alerts = new VolatilityAlerts();
@@ -283,6 +286,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     for (const x of typeSeg.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
   });
   resetBtn.addEventListener('click', () => chart.resetView());
+  explainBtn.addEventListener('click', () => explainHandler?.());
   const setExpanded = (open: boolean) => {
     inspector.dataset.expanded = String(open);
     inspectorToggle.setAttribute('aria-expanded', String(open));
@@ -354,6 +358,9 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     onChange(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);
+    },
+    setExplainHandler(handler) {
+      explainHandler = handler;
     },
     setAutopsyHandler(handler) {
       autopsyHandler = handler;
