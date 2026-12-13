@@ -259,6 +259,8 @@ export class CanvasRenderer {
     ctx.stroke();
     ctx.font = `500 10px ${f.theme.fontFamily}`;
     ctx.textBaseline = 'bottom';
+    const taken: [number, number][] = [[s.pane.top + 4, s.pane.top + 18]];
+    const free = (top: number) => top >= s.pane.top && top + 11 <= s.pane.top + s.pane.height && taken.every(([a, z]) => top + 11 <= a || top >= z);
     for (const b of s.bands) {
       ctx.strokeStyle = b.color;
       ctx.setLineDash([3, 4]);
@@ -268,7 +270,10 @@ export class CanvasRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = b.color;
-      ctx.fillText(b.label, 6, b.y - 2);
+      const top = [b.y - 13, b.y + 2].find(free);
+      if (top === undefined) continue;
+      taken.push([top, top + 11]);
+      ctx.fillText(b.label, 6, top + 11);
     }
     if (s.points.length > 1) {
       ctx.beginPath();
