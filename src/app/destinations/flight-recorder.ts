@@ -759,6 +759,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       if (!b || b.dataset.stream === stream) return;
       stream = b.dataset.stream as ForensicStream;
       sessionId = null;
+      setText(searchNote, '');
       candleFilter = null;
       if (range === 'candle' || range === 'visible') {
         range = 'all';
@@ -774,6 +775,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       const id = Number(sessionSel.value);
       sessionId = id === src.recorder.activeSessionId ? null : id;
       resetView();
+      setText(searchNote, '');
       setText(verifyOut, '');
       render(true);
     });
@@ -943,6 +945,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       ws.chart.subscribe('reset', () => {
         if (stream !== 'market' || sessionId !== null) return;
         candleFilter = null;
+        setText(searchNote, '');
         resetView();
         setText(verifyOut, '');
       }),
