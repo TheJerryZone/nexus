@@ -1,5 +1,6 @@
 export * from './types.ts';
 export * from './intervals.ts';
+export * from './sessions.ts';
 export * from './format.ts';
 export * from './data-normalizer.ts';
 export * from './series-store.ts';

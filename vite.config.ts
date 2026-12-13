@@ -16,6 +16,7 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       input: {
+        main: resolve(import.meta.dirname, 'index.html'),
         demo: resolve(import.meta.dirname, 'demo.html'),
       },
     },

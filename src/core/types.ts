@@ -80,6 +80,8 @@ export interface DataQualityEvent {
   readonly detail: string;
 }
 
+export type MarketSession = 'continuous' | 'forex' | 'us-equity';
+
 export type AssetKind = 'crypto' | 'forex' | 'stock' | 'etf' | 'index' | 'commodity' | 'synthetic';
 
 export interface SymbolMeta {
@@ -90,6 +92,7 @@ export interface SymbolMeta {
   readonly exchange: string;
   readonly precision: number;
   readonly source: DataSource;
+  readonly session?: MarketSession;
 }
 
 export interface Interval {

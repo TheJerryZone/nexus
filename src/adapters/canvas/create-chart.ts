@@ -73,6 +73,7 @@ export interface NexusChart {
   getCounters(): Readonly<ProcessorCounters>;
   getStats(): Readonly<EngineStats>;
   getQualityEvents(): readonly DataQualityEvent[];
+  logQuality(event: Omit<DataQualityEvent, 'id'>): DataQualityEvent;
   getState(): ChartSnapshot;
   resources(): ResourceReport;
   destroy(): void;
@@ -176,6 +177,7 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
     getCounters: () => engine.counters,
     getStats: () => engine.stats,
     getQualityEvents: () => engine.qualityEvents(),
+    logQuality: (event) => engine.logQuality(event),
     getState: () => ({
       chartType: engine.state.chartType,
       interval: engine.state.interval,

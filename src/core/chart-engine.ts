@@ -6,6 +6,7 @@ import { formatDateTime, formatPercent, formatPrice, formatVolume } from './form
 import { intervalById } from './intervals.ts';
 import type { AxisLabel, CandleGeometry, OverlayFrame, SceneFrame, StudyGeometry } from './render-frame.ts';
 import { SeriesStore } from './series-store.ts';
+import { isScheduledClosure } from './sessions.ts';
 import { SubscriptionManager } from './subscription-manager.ts';
 import { buildTimeTicks } from './time-axis.ts';
 import type {
@@ -149,7 +150,12 @@ export class ChartEngine {
     this.mapper = new CoordinateMapper(this.viewport.time, this.viewport.price, this.store);
     this.processor = new EventProcessor(
       this.store,
-      { interval, maxLateBuckets: this.config.maxLateBuckets, fillGaps: this.config.fillGaps },
+      {
+        interval,
+        maxLateBuckets: this.config.maxLateBuckets,
+        fillGaps: this.config.fillGaps,
+        isExpectedGap: (from, to) => isScheduledClosure(this.state.meta?.session ?? 'continuous', from, to, this.state.interval.ms),
+      },
       () => this.now(),
       {
         record: (r) => this.subs.emit('record', r),
