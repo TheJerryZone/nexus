@@ -65,7 +65,7 @@ export const volatilityDestination: WorkspaceDestination = {
       for (const b of windowSeg.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.window) === window));
       const c = a.current;
       setText(big, c ? `${c.value.toFixed(3)}%` : '—');
-      regime.replaceChildren(c ? chip(c.regime, REGIME_COLOR[c.regime]) : '', c ? h('span', { class: 'muted', text: `${ordinal(c.percentile)} pct · ${a.regimeBars} candles` }) : '');
+      regime.replaceChildren(c ? chip(c.regime, REGIME_COLOR[c.regime]) : '', c ? h('span', { class: 'muted', text: `${ordinal(c.percentile)} pct · ${a.regimeBars} candle${a.regimeBars === 1 ? "" : "s"}` }) : '');
       gauge.style.setProperty('--needle', `${c ? c.percentile : 0}%`);
       gauge.setAttribute('aria-valuenow', String(Math.round(c?.percentile ?? 0)));
       compare.replaceChildren(
