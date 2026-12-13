@@ -2,6 +2,7 @@ import { formatDateTime, formatPercent, formatPrice, formatVolume, ordinal } fro
 import { buildAutopsy } from '../intelligence/autopsy.ts';
 import { formatDuration } from '../intelligence/format.ts';
 import { h } from './dom.ts';
+import { investigate } from './investigation.ts';
 import { candleDiff, chip, definitionList, OUTCOME_COLOR } from './widgets.ts';
 import type { Workspace } from './workspace.ts';
 
@@ -17,7 +18,8 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
   const body = h('div', { class: 'drawer-body' });
   const title = h('h2', { class: 'drawer-title', id: 'autopsy-title', text: 'Candle Autopsy' });
   const closeBtn = h('button', { type: 'button', class: 'btn btn-icon', 'aria-label': 'Close autopsy', text: '✕' });
-  const drawer = h('div', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'autopsy-title', hidden: true }, h('header', { class: 'drawer-head' }, title, closeBtn), body);
+  const forensicBtn = h('button', { type: 'button', class: 'btn', text: 'Forensics', title: 'Investigate every retained event for this candle in the Flight Recorder' });
+  const drawer = h('div', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'autopsy-title', hidden: true }, h('header', { class: 'drawer-head' }, title, h('div', { class: 'drawer-actions' }, forensicBtn, closeBtn)), body);
   const scrim = h('div', { class: 'scrim', hidden: true });
   host.append(scrim, drawer);
   let current: number | null = null;
@@ -110,6 +112,13 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
     returnFocus?.focus();
   };
   closeBtn.addEventListener('click', close);
+  forensicBtn.addEventListener('click', () => {
+    const t = current;
+    if (t === null) return;
+    returnFocus = null;
+    close();
+    investigate({ stream: 'market', candleTime: t });
+  });
   scrim.addEventListener('click', close);
   document.addEventListener('keydown', onKey);
   let timer: ReturnType<typeof setTimeout> | null = null;

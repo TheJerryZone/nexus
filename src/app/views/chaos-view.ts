@@ -1,5 +1,7 @@
 import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
-import { DEFAULT_THEME, formatDateTime, formatPrice, formatVolume, type ProcessorCounters } from '../../core/index.ts';
+import { DEFAULT_CONFIG, DEFAULT_THEME, formatDateTime, formatPrice, formatVolume, type ProcessorCounters } from '../../core/index.ts';
+import { FlightRecorder } from '../../intelligence/flight-recorder.ts';
+import { investigate } from '../investigation.ts';
 import { ChaosLab, SCENARIOS, type ChaosScenario, type DeliveredEvent, type LinkState, type ScenarioRun } from '../../intelligence/chaos.ts';
 import { h, setText } from '../dom.ts';
 import { chip, OUTCOME_COLOR } from '../widgets.ts';
@@ -25,6 +27,7 @@ export interface ChaosView {
   readonly root: HTMLElement;
   readonly lab: ChaosLab;
   readonly chart: NexusChart;
+  readonly recorder: FlightRecorder;
   show(): void;
   hide(): void;
   destroy(): void;
@@ -34,6 +37,7 @@ export function createChaosView(): ChaosView {
   const linkPill = h('div', { class: 'status-pill', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'dot' }), h('span', { class: 'label' }));
   const clock = h('span', { class: 'mono muted' });
   const toggle = h('button', { type: 'button', class: 'btn btn-accent', text: 'Pause stream' });
+  const forensics = h('button', { type: 'button', class: 'btn', text: 'Investigate in Flight Recorder', title: 'Inspect these synthetic events in the Flight Recorder, separately from market data' });
   const chartHost = h('div', { class: 'chart-host chaos-chart' });
   const scenarioGrid = h('div', { class: 'scenario-grid' });
   const feed = h('ol', { class: 'event-feed mono', 'aria-label': 'Incoming test events' });
@@ -53,7 +57,7 @@ export function createChaosView(): ChaosView {
       'header',
       { class: 'chaos-banner', role: 'note' },
       h('div', {}, h('strong', { text: 'Controlled test stream · synthetic data' }), h('p', { text: 'CHAOS/SIM is generated locally to stress the engine. It is not market data and never touches the live feed.' })),
-      h('div', { class: 'chaos-controls' }, linkPill, clock, toggle),
+      h('div', { class: 'chaos-controls' }, linkPill, clock, forensics, toggle),
     ),
     h(
       'div',
@@ -71,6 +75,15 @@ export function createChaosView(): ChaosView {
     theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" },
     ariaLabel: 'Chaos Lab synthetic test chart',
   });
+  const recorder = new FlightRecorder();
+  const recorderOffs = [
+    chart.subscribe('reset', ({ meta, interval }) =>
+      recorder.begin(meta ? { symbol: meta.symbol, interval, session: meta.session ?? 'continuous', synthetic: true, maxLateBuckets: DEFAULT_CONFIG.maxLateBuckets, fillGaps: true } : null),
+    ),
+    chart.subscribe('record', (r) => recorder.record(r)),
+    chart.subscribe('quality', (q) => recorder.quality(q)),
+  ];
+  forensics.addEventListener('click', () => investigate({ stream: 'synthetic' }));
   lab = new ChaosLab(
     {
       setSeries: (m, i, c, o) => chart.setSeries(m, i, c, o),
@@ -241,6 +254,7 @@ export function createChaosView(): ChaosView {
     root,
     lab: theLab,
     chart,
+    recorder,
     show() {
       root.hidden = false;
       theLab.start();
@@ -251,6 +265,7 @@ export function createChaosView(): ChaosView {
     },
     destroy() {
       for (const off of offs) off();
+      for (const off of recorderOffs) off();
       if (healthTimer) clearTimeout(healthTimer);
       theLab.destroy();
       chart.destroy();

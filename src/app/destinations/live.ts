@@ -1,5 +1,6 @@
 import type { CandleInfo, DataQualityEvent } from '../../core/index.ts';
 import { h, setText } from '../dom.ts';
+import { investigate } from '../investigation.ts';
 import { candleRows, definitionList, section } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
@@ -15,7 +16,8 @@ export const liveDestination: WorkspaceDestination = {
     const note = h('p', { class: 'inspect-note', text: 'Hover, tap or use the arrow keys to inspect a candle. Select one to open its autopsy.' });
     const autopsyBtn = h('button', { type: 'button', class: 'btn btn-accent', text: 'Open Candle Autopsy', hidden: true });
     const quality = h('ol', { class: 'quality-list', 'aria-label': 'Data quality events' });
-    const inspect = h('section', { class: 'panel' }, title, body, note, autopsyBtn);
+    const forensicBtn = h('button', { type: 'button', class: 'btn', text: 'Investigate in Flight Recorder', hidden: true, title: 'See every retained event that built this candle' });
+    const inspect = h('section', { class: 'panel' }, title, body, note, h('div', { class: 'fr-actions' }, autopsyBtn, forensicBtn));
     ws.slots.panel.append(inspect, section('Data quality', quality));
     let selected: CandleInfo | null = null;
 
@@ -24,12 +26,14 @@ export const liveDestination: WorkspaceDestination = {
         body.replaceChildren();
         note.hidden = false;
         autopsyBtn.hidden = true;
+        forensicBtn.hidden = true;
         setText(title, 'Candle inspection');
         return;
       }
       body.replaceChildren(definitionList(candleRows(info, ws.meta().precision, ws.interval().ms)));
       note.hidden = true;
       autopsyBtn.hidden = !selected;
+      forensicBtn.hidden = !selected;
       setText(title, mode === 'selected' ? 'Selected candle' : 'Hovered candle');
     };
 
@@ -47,6 +51,7 @@ export const liveDestination: WorkspaceDestination = {
     };
 
     autopsyBtn.addEventListener('click', () => selected && ws.openAutopsy(selected.candle.time));
+    forensicBtn.addEventListener('click', () => selected && investigate({ stream: 'market', candleTime: selected.candle.time }));
     const offs = [
       ws.chart.subscribe('crosshair', (info) => renderCandle(info ?? selected, info ? 'hover' : 'selected')),
       ws.chart.subscribe('select', (info) => {

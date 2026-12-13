@@ -9,7 +9,9 @@ import type { MountedDestination, WorkspaceDestination } from './destinations/ty
 import { volatilityDestination } from './destinations/volatility.ts';
 import { h } from './dom.ts';
 import { enterView, sheetIn } from './motion.ts';
+import { setSyntheticForensics } from './investigation.ts';
 import { installTooltips } from './tooltip.ts';
+import { CHAOS_META } from '../intelligence/chaos.ts';
 import { createChaosView, type ChaosView } from './views/chaos-view.ts';
 import { mountEngineRoom } from './views/engine-room.ts';
 import { mountOverview } from './views/overview.ts';
@@ -53,6 +55,7 @@ const ws: Workspace = createWorkspace();
 const drawer = createAutopsyDrawer(ws, document.body);
 ws.setAutopsyHandler((t) => drawer.open(t));
 installTooltips();
+setSyntheticForensics(() => (chaos ? { recorder: chaos.recorder, chart: chaos.chart, meta: () => chaos!.chart.getState().meta ?? CHAOS_META, interval: () => chaos!.chart.getState().interval } : null));
 
 const fullHost = h('div', { class: 'full-host', hidden: true });
 let chaos: ChaosView | null = null;

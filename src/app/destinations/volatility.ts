@@ -1,6 +1,7 @@
 import { formatDateTime, formatPercent, ordinal } from '../../core/index.ts';
 import type { VolatilityAnalysis } from '../../intelligence/volatility.ts';
 import { h, setText } from '../dom.ts';
+import { investigate } from '../investigation.ts';
 import { chip, definitionList, section } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
@@ -22,12 +23,13 @@ export const volatilityDestination: WorkspaceDestination = {
     const gauge = h('div', { class: 'gauge', role: 'meter', 'aria-label': 'Volatility percentile', 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { class: 'gauge-low' }), h('span', { class: 'gauge-high' }), h('span', { class: 'gauge-needle' }));
     const compare = h('div');
     const explain = h('div', { class: 'explain' });
+    const forensicBtn = h('button', { type: 'button', class: 'btn', text: 'Investigate events in this regime', title: 'Open the Flight Recorder filtered to the market-time range of the current or latest regime' });
     const analogs = h('ol', { class: 'item-list' });
     const segments = h('ol', { class: 'item-list' });
     ws.slots.panel.append(
       section('Volatility now', h('div', { class: 'row' }, windowSeg), h('div', { class: 'vol-head' }, big, regime), gauge, h('div', { class: 'gauge-scale mono' }, h('span', { text: '0' }), h('span', { text: 'percentile of loaded history' }), h('span', { text: '100' }))),
       section('Comparison windows', compare),
-      section('What it means', explain),
+      section('What it means', explain, forensicBtn),
       section('Similar past episodes', analogs),
       section('Recent regimes', segments),
     );
@@ -79,6 +81,10 @@ export const volatilityDestination: WorkspaceDestination = {
         ]),
       );
       explain.replaceChildren(...a.explanation.map((t) => h('p', { text: t })));
+      const latestSeg = a.segments[a.segments.length - 1];
+      forensicBtn.disabled = !latestSeg;
+      forensicBtn.textContent = latestSeg ? `Investigate events in the ${latestSeg.kind} from ${formatDateTime(latestSeg.from, iv.ms)}` : 'No regime to investigate';
+      forensicBtn.onclick = latestSeg ? () => investigate({ stream: 'market', from: latestSeg.from, to: latestSeg.to + iv.ms - 1 }) : null;
       analogs.replaceChildren(
         ...(a.analogs.length
           ? a.analogs.map((an) => {

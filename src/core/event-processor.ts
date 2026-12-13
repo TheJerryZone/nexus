@@ -89,6 +89,8 @@ function sameCandle(a: Candle, b: Candle): boolean {
 
 export class EventProcessor {
   private seq = 0;
+  private mode: ProcessingMode = 'ingest';
+  private pendingFill: Candle[] | null = null;
   private latestBucket = Number.NEGATIVE_INFINITY;
   private readonly seen = new Set<string>();
   private readonly seenRing: (string | undefined)[] = [];
@@ -136,6 +138,8 @@ export class EventProcessor {
 
   process(event: MarketEvent, mode: ProcessingMode = 'ingest'): ProcessingRecord {
     this.counters.received++;
+    this.mode = mode;
+    this.pendingFill = null;
     const invalid = this.validate(event);
     if (invalid) return this.reject(event, null, invalid);
     if (mode === 'ingest') {
@@ -213,7 +217,15 @@ export class EventProcessor {
         this.quality('gap', symbol, from, `${missing} interval(s) with no data before ${new Date(bucket).toISOString()}`);
         if (this.options.fillGaps) {
           const prev = this.store.get(this.latestBucket);
-          if (prev) for (let t = from; t < bucket; t += this.aggregator.ms) this.store.upsert(this.aggregator.flat(t, prev.close));
+          if (prev) {
+            const fills: Candle[] = [];
+            for (let t = from; t < bucket; t += this.aggregator.ms) {
+              const flat = this.aggregator.flat(t, prev.close);
+              this.store.upsert(flat);
+              fills.push(flat);
+            }
+            if (fills.length) this.pendingFill = fills;
+          }
         }
       }
     }
@@ -370,7 +382,10 @@ export class EventProcessor {
       after,
       reason,
       processedAt: this.clock(),
+      mode: this.mode,
+      ...(this.pendingFill ? { filled: this.pendingFill } : {}),
     };
+    this.pendingFill = null;
     this.listeners.record?.(record);
     return record;
   }

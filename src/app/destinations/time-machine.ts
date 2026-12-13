@@ -2,6 +2,7 @@ import { formatDateTime, formatPercent, formatPrice } from '../../core/index.ts'
 import { findAnalog, type AnalogMatch } from '../../intelligence/analog.ts';
 import { REPLAY_SPEEDS, ReplayController, type ReplayState } from '../../intelligence/replay.ts';
 import { h, setText } from '../dom.ts';
+import { investigate } from '../investigation.ts';
 import { definitionList, section } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
@@ -41,10 +42,13 @@ export const timeMachineDestination: WorkspaceDestination = {
     const compareToggle = h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', text: 'Compare with the most similar past window' });
     const compareBody = h('div', { class: 'compare-body' });
     const thenNow = h('div');
+    const forensicBtn = h('button', { type: 'button', class: 'btn', text: 'Investigate events at cursor', title: 'Open the Flight Recorder on the candle at the replay cursor' });
+    const forensicNote = h('p', { class: 'inspect-note' });
+    let cursorTime: number | null = null;
 
     ws.slots.panel.append(
       section('Replay', h('div', { class: 'replay-controls' }, back10, back1, playBtn, fwd1, fwd10), h('div', { class: 'row' }, speedSeg), stateRows, liveBtn),
-      section('Then vs now', thenNow),
+      section('Then vs now', thenNow, forensicBtn, forensicNote),
       section('Historical comparison', h('p', { class: 'inspect-note', text: 'Finds the earlier stretch whose candle-by-candle returns best match the 30 candles before the cursor, then draws what happened next.' }), compareToggle, compareBody),
     );
 
@@ -111,6 +115,10 @@ export const timeMachineDestination: WorkspaceDestination = {
       const cursorCandle = s.active ? candles[s.index] : candles[candles.length - 1];
       setText(cursorLabel, cursorCandle ? `${s.active ? 'Replaying' : 'At live edge'} · ${formatDateTime(cursorCandle.time, iv.ms)}` : 'No data');
       ws.root.classList.toggle('replaying', s.active);
+      cursorTime = cursorCandle?.time ?? null;
+      const recorded = cursorTime === null ? 0 : ws.recorder.forCandle(cursorTime).length;
+      forensicBtn.disabled = recorded === 0;
+      setText(forensicNote, cursorTime === null ? '' : recorded ? `${recorded} retained event${recorded === 1 ? '' : 's'} for the candle at the cursor.` : 'No retained events for the candle at the cursor.');
       stateRows.replaceChildren(
         definitionList([
           ['Mode', s.active ? (s.playing ? `Playing at ${s.speed}×` : 'Paused') : 'Live'],
@@ -133,6 +141,7 @@ export const timeMachineDestination: WorkspaceDestination = {
     };
 
     playBtn.addEventListener('click', () => replay.toggle());
+    forensicBtn.addEventListener('click', () => cursorTime !== null && investigate({ stream: 'market', candleTime: cursorTime }));
     back10.addEventListener('click', () => replay.step(-10));
     back1.addEventListener('click', () => replay.step(-1));
     fwd1.addEventListener('click', () => replay.step(1));

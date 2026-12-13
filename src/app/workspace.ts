@@ -1,5 +1,6 @@
 import { createChart, type NexusChart } from '../adapters/canvas/index.ts';
 import {
+  DEFAULT_CONFIG,
   DEFAULT_THEME,
   formatPercent,
   formatPrice,
@@ -13,7 +14,7 @@ import { CATALOG, DEFAULT_SYMBOL, findSymbol } from '../data/catalog.ts';
 import { LiveStream } from '../data/live-stream.ts';
 import { httpMarketApi } from '../data/market-api.ts';
 import { MarketFeed, type FeedQuote, type FeedStatus } from '../data/market-feed.ts';
-import { FlightRecorder } from '../intelligence/flight-recorder.ts';
+import { FlightRecorder, isSyntheticSource } from '../intelligence/flight-recorder.ts';
 import { analyzeVolatility, type VolatilityAnalysis } from '../intelligence/volatility.ts';
 import { h, relativeTime, setText } from './dom.ts';
 
@@ -177,8 +178,12 @@ export function createWorkspace(): Workspace {
       renderQuote(q);
       renderStatus();
     }),
-    chart.subscribe('reset', () => {
-      recorder.reset();
+    chart.subscribe('reset', ({ meta: m, interval: iv }) => {
+      recorder.begin(
+        m
+          ? { symbol: m.symbol, interval: iv, session: m.session ?? 'continuous', synthetic: isSyntheticSource(m.source), maxLateBuckets: DEFAULT_CONFIG.maxLateBuckets, fillGaps: DEFAULT_CONFIG.fillGaps }
+          : null,
+      );
       notify();
     }),
     chart.subscribe('record', (r) => recorder.record(r)),

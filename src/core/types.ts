@@ -56,6 +56,8 @@ export interface ProcessingRecord {
   readonly after: Candle | null;
   readonly reason: string;
   readonly processedAt: number;
+  readonly mode?: 'ingest' | 'reconcile';
+  readonly filled?: readonly Candle[];
 }
 
 export type QualityKind =
