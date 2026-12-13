@@ -1,15 +1,4 @@
-<p align="center"><img src=".github/banner.svg" alt="NEXUS: a chart that can explain itself. BTC/USD 15-minute candles from Twelve Data." width="100%"></p>
-
-<p align="center">
-  <a href="https://nexus-engine.up.railway.app"><img src="https://img.shields.io/badge/LIVE-nexus--engine.up.railway.app-1a2fd6?style=flat-square&labelColor=14140f" alt="Live site"></a>
-  <img src="https://img.shields.io/badge/TypeScript-Canvas_2D-e0401c?style=flat-square&labelColor=14140f" alt="TypeScript and Canvas 2D">
-  <img src="https://img.shields.io/badge/charting_libraries-none-5c584a?style=flat-square&labelColor=14140f" alt="No charting libraries">
-  <img src="https://img.shields.io/badge/Node.js-24-5c584a?style=flat-square&labelColor=14140f" alt="Node.js 24">
-</p>
-
-# NEXUS
-
-**A chart that can explain itself.**
+<img src=".github/banner.svg" alt="NEXUS: a chart that can explain itself." width="100%">
 
 NEXUS is a real-time market charting and market intelligence app. Its charting engine is written from scratch in TypeScript and draws with Canvas 2D. It uses no charting library and no frontend framework.
 
