@@ -1,5 +1,8 @@
-import '@fontsource-variable/inter/index.css';
-import '@fontsource-variable/jetbrains-mono/index.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import './styles.css';
 import { createAutopsyDrawer } from './autopsy.ts';
 import { flightRecorderDestination } from './destinations/flight-recorder.ts';
@@ -8,7 +11,6 @@ import { timeMachineDestination } from './destinations/time-machine.ts';
 import type { MountedDestination, WorkspaceDestination } from './destinations/types.ts';
 import { volatilityDestination } from './destinations/volatility.ts';
 import { h, setText } from './dom.ts';
-import { enterView, sheetIn } from './motion.ts';
 import { setSyntheticForensics } from './handoff.ts';
 import { installTooltips } from './tooltip.ts';
 import { CHAOS_META } from '../intelligence/chaos.ts';
@@ -87,7 +89,6 @@ app.append(
     'nav',
     { class: 'sidebar', 'aria-label': 'Primary' },
     h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('strong', { text: 'NEXUS' })),
-    h('p', { class: 'brand-tag', text: 'A chart that can explain itself' }),
     h('div', { class: 'studio-context' }, modeChips[0], contextLine),
     h('div', { class: 'nav-list' }, ...navGroups),
     h('p', { class: 'sidebar-foot', text: 'Charting engine built from scratch on Canvas 2D. Market data by Twelve Data.' }),
@@ -111,7 +112,6 @@ moreBtn.addEventListener('click', () => {
   sheet.hidden = false;
   sheetScrim.hidden = false;
   moreBtn.setAttribute('aria-expanded', 'true');
-  sheetIn(sheet);
   (sheet.querySelector('[aria-current="page"]') as HTMLElement | null ?? sheetLinks[0]).focus();
 });
 sheetScrim.addEventListener('click', () => closeSheet());
@@ -189,17 +189,14 @@ function route(): void {
   fullHost.hidden = !isFull;
   if (!isFull) {
     mounted = (dest as WorkspaceDestination).mount(ws);
-    enterView(ws.slots.panel);
   } else if (dest.id === 'chaos-lab') {
     if (!chaos) {
       chaos = createChaosView();
       fullHost.append(chaos.root);
     }
     chaos.show();
-    enterView(chaos.root);
   } else if (dest.id === 'engine-room') {
     mounted = mountEngineRoom(fullHost, ws, () => chaos);
-    enterView(fullHost.lastElementChild!);
   } else {
     mounted = mountOverview(fullHost, ws, () => chaos);
   }

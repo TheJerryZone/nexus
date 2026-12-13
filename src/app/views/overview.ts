@@ -1,6 +1,5 @@
 import { formatPercent, formatPrice, ordinal } from '../../core/index.ts';
 import { h, relativeTime, setText } from '../dom.ts';
-import { staggerIn } from '../motion.ts';
 import { drawSpark } from '../spark.ts';
 import { chip, LEVEL_COLOR } from '../widgets.ts';
 import { PHASE_LABEL, type Workspace } from '../workspace.ts';
@@ -17,8 +16,8 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
   const range = h('div', { class: 'ov-range mono' });
   const quality = h('ol', { class: 'quality-list' });
 
-  const card = (id: string, title: string, body: HTMLElement, cta: string) =>
-    h('a', { class: 'ov-card', href: `#/${id}`, 'data-card': id }, h('div', { class: 'ov-card-title' }, h('span', { text: title }), h('span', { class: 'ov-arrow', 'aria-hidden': 'true', text: '→' })), body, h('span', { class: 'ov-cta', text: cta }));
+  const card = (id: string, title: string, body: HTMLElement) =>
+    h('a', { class: 'ov-card', href: `#/${id}`, 'data-card': id }, h('div', { class: 'ov-card-title' }, h('span', { text: title }), h('span', { class: 'ov-arrow', 'aria-hidden': 'true', text: '→' })), body);
 
   const tm = h('div', { class: 'ov-card-body' });
   const vol = h('div', { class: 'ov-card-body' });
@@ -29,17 +28,17 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
   const cards = h(
     'div',
     { class: 'ov-cards' },
-    card('time-machine', 'Time Machine', tm, 'Rewind and replay'),
-    card('volatility', 'Volatility Memory', vol, 'Read the regime'),
-    card('flight-recorder', 'Flight Recorder', fr, 'Inspect every event'),
-    card('chaos-lab', 'Chaos Lab', cl, 'Break it on purpose'),
-    card('engine-room', 'Engine Room', er, 'Watch the pipeline'),
+    card('time-machine', 'Time Machine', tm),
+    card('volatility', 'Volatility Memory', vol),
+    card('flight-recorder', 'Flight Recorder', fr),
+    card('chaos-lab', 'Chaos Lab', cl),
+    card('engine-room', 'Engine Room', er),
   );
 
   const root = h(
     'section',
     { class: 'fullview overview' },
-    h('header', { class: 'ov-hero' }, h('h1', { class: 'ov-title', text: 'A chart that can explain itself.' }), summary),
+    h('header', { class: 'ov-hero' }, h('h1', { class: 'ov-title', text: 'Overview' }), summary),
     h(
       'div',
       { class: 'ov-grid' },
@@ -56,7 +55,6 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     cards,
   );
   host.append(root);
-  staggerIn(root.querySelectorAll('.ov-market, .ov-quality, .ov-card'));
 
   const render = () => {
     const meta = ws.meta();
@@ -76,7 +74,7 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     setText(pill.querySelector('.label')!, PHASE_LABEL[s.phase]);
     setText(updated, q ? `${iv.label} candles · updated ${relativeTime(ws.feed.lastLiveAt ?? q.time)}` : s.detail);
     const recent = candles.slice(-160);
-    drawSpark(spark, recent.map((k) => k.close - Math.min(...recent.map((x) => x.low))), pct !== null && pct < 0 ? '#f97362' : '#22d3ee');
+    drawSpark(spark, recent.map((k) => k.close - Math.min(...recent.map((x) => x.low))), pct !== null && pct < 0 ? '#c8382d' : '#12805c');
     if (recent.length) {
       const hi = Math.max(...recent.map((k) => k.high));
       const lo = Math.min(...recent.map((k) => k.low));

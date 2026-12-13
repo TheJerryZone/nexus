@@ -1,4 +1,6 @@
-import '@fontsource-variable/inter/index.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
 import './demo.css';
 import { createChart } from './adapters/canvas/index.ts';
 import { DEFAULT_THEME, formatDateTime, formatPrice, INTERVALS, intervalById, type CandleInfo } from './core/index.ts';
@@ -6,7 +8,7 @@ import { generateCandles, SYNTHETIC_META, SyntheticTradeStream } from './data/sy
 
 const container = document.getElementById('chart')!;
 const readout = document.getElementById('readout')!;
-const chart = createChart(container, { theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" } });
+const chart = createChart(container, { theme: { ...DEFAULT_THEME, fontFamily: "'IBM Plex Sans', system-ui, sans-serif" } });
 let interval = intervalById('1min');
 let stream: SyntheticTradeStream | null = null;
 

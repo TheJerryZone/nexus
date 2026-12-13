@@ -113,7 +113,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     footer,
   );
 
-  const chart = createChart(chartHost, { theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" } });
+  const chart = createChart(chartHost, { theme: { ...DEFAULT_THEME, fontFamily: "'IBM Plex Sans', system-ui, sans-serif" } });
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const live = new LiveStream({ url: `${proto}//${location.host}/ws` });
   const feed = new MarketFeed(chart, { api: httpMarketApi(), live });

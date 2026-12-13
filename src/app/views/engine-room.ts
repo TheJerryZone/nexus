@@ -37,14 +37,14 @@ interface HealthPayload {
 }
 
 const KPI_DEFS = [
-  { id: 'received', label: 'Events received', color: '#38bdf8' },
-  { id: 'accepted', label: 'Accepted', color: '#22d3ee' },
-  { id: 'duplicates', label: 'Duplicates rejected', color: '#94a3b8' },
-  { id: 'delayed', label: 'Delayed / reordered', color: '#f59e0b' },
-  { id: 'reconnects', label: 'Reconnects', color: '#fb923c' },
-  { id: 'updated', label: 'Candles updated', color: '#2dd4bf' },
-  { id: 'renders', label: 'Frames rendered', color: '#c084fc' },
-  { id: 'subscriptions', label: 'Subscriptions', color: '#a78bfa' },
+  { id: 'received', label: 'Events received', color: '#1f5fa8' },
+  { id: 'accepted', label: 'Accepted', color: '#12805c' },
+  { id: 'duplicates', label: 'Duplicates rejected', color: '#6f6d66' },
+  { id: 'delayed', label: 'Delayed / reordered', color: '#b06a00' },
+  { id: 'reconnects', label: 'Reconnects', color: '#c2570c' },
+  { id: 'updated', label: 'Candles updated', color: '#0f7d76' },
+  { id: 'renders', label: 'Frames rendered', color: '#6b4fbb' },
+  { id: 'subscriptions', label: 'Subscriptions', color: '#7a63c7' },
 ] as const;
 type KpiId = (typeof KPI_DEFS)[number]['id'];
 
@@ -270,7 +270,7 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
     for (const st of stages) {
       const key = st.key ?? st.id;
       const canvas = pipeline.querySelector<HTMLCanvasElement>(`[data-id="${st.id}"] .stage-spark`);
-      if (canvas) drawSpark(canvas, history.get(key) ?? [], st.state === 'bad' ? '#f97362' : st.state === 'warn' ? '#f59e0b' : '#38bdf8');
+      if (canvas) drawSpark(canvas, history.get(key) ?? [], st.state === 'bad' ? '#c8382d' : st.state === 'warn' ? '#b06a00' : '#1f5fa8');
     }
   };
 
@@ -344,7 +344,7 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
       maxBacklog: run.maxBacklog,
     };
     experiment.replaceChildren(
-      h('header', { class: 'er-exp-head' }, h('strong', { text: `Experiment #${run.id} · ${run.label}` }), h('span', { class: 'chip', style: `--chip:${run.phase === 'running' ? '#f59e0b' : run.recovery === 'recovered' ? '#22d3ee' : '#f97362'}`, text: run.phase === 'running' ? 'running' : run.recovery })),
+      h('header', { class: 'er-exp-head' }, h('strong', { text: `Experiment #${run.id} · ${run.label}` }), h('span', { class: 'chip', style: `--chip:${run.phase === 'running' ? '#b06a00' : run.recovery === 'recovered' ? '#12805c' : '#c8382d'}`, text: run.phase === 'running' ? 'running' : run.recovery })),
       h('p', { class: 'inspect-note', text: live ? 'Measuring; values so far, taken from the synthetic engine counters.' : `Settled. Measured on the synthetic engine; seed ${run.seed}, experiment ${run.experiment}.` }),
       h('dl', { class: 'er-exp-metrics mono' }, ...METRIC_DEFS.filter((d) => d.key in partial).flatMap((d) => [h('dt', { text: d.label, title: d.definition }), h('dd', { text: fmtMetric(d.key, partial[d.key] ?? null) })])),
     );

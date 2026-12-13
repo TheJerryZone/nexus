@@ -6,7 +6,7 @@ import { investigate } from './handoff.ts';
 import { candleDiff, chip, definitionList, OUTCOME_COLOR } from './widgets.ts';
 import type { Workspace } from './workspace.ts';
 
-const VERDICT_COLOR = { clean: '#22d3ee', corrected: '#f59e0b', disputed: '#f97362' } as const;
+const VERDICT_COLOR = { clean: '#12805c', corrected: '#b06a00', disputed: '#c8382d' } as const;
 
 export interface AutopsyDrawer {
   open(time: number): void;
@@ -58,7 +58,7 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
       ),
     );
     body.replaceChildren(
-      h('div', { class: 'autopsy-head' }, h('div', { class: 'mono autopsy-time', text: `${formatDateTime(a.start, iv.ms)} → ${formatDateTime(a.end, iv.ms)}` }), chip(a.status, a.status === 'forming' ? '#38bdf8' : '#94a3b8'), chip(a.verdict, VERDICT_COLOR[a.verdict])),
+      h('div', { class: 'autopsy-head' }, h('div', { class: 'mono autopsy-time', text: `${formatDateTime(a.start, iv.ms)} → ${formatDateTime(a.end, iv.ms)}` }), chip(a.status, a.status === 'forming' ? '#1f5fa8' : '#6f6d66'), chip(a.verdict, VERDICT_COLOR[a.verdict])),
       h('div', { class: 'explain' }, ...a.narrative.map((t) => h('p', { text: t }))),
       h('h3', { class: 'sub-title', text: 'OHLCV' }),
       definitionList([

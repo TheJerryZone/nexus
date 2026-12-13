@@ -1,15 +1,15 @@
-:root { color-scheme: dark; font-family: 'Inter Variable', system-ui, sans-serif; }
+:root { color-scheme: light; font-family: 'IBM Plex Sans', system-ui, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #05070d; color: #c4cdda; }
+body { margin: 0; background: #f4f3ef; color: #2a2a27; }
 .demo { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
-.demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #141c2b; }
+.demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #dedcd4; }
 .demo-brand { display: flex; flex-direction: column; gap: 2px; }
-.demo-brand span { font-size: 12px; color: #f59e0b; }
+.demo-brand span { font-size: 12px; color: #b06a00; }
 .demo-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.seg { display: inline-flex; border: 1px solid #1c2638; border-radius: 8px; overflow: hidden; }
-button { font: inherit; font-size: 12px; color: #9fb0c6; background: #0b111c; border: 0; padding: 7px 10px; cursor: pointer; }
-.demo-controls > button { border: 1px solid #1c2638; border-radius: 8px; }
-button[aria-pressed='true'] { color: #e6f6ff; background: #12233b; }
-button:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid #dedcd4; border-radius: 8px; overflow: hidden; }
+button { font: inherit; font-size: 12px; color: #66645d; background: #f4f3ef; border: 0; padding: 7px 10px; cursor: pointer; }
+.demo-controls > button { border: 1px solid #dedcd4; border-radius: 8px; }
+button[aria-pressed='true'] { color: #111110; background: #e9e7e0; }
+button:focus-visible { outline: 2px solid #1f5fa8; outline-offset: 1px; }
 .demo-chart { min-height: 0; }
-.demo-readout { padding: 10px 16px; font-size: 12px; border-top: 1px solid #141c2b; color: #8696ab; font-variant-numeric: tabular-nums; }
+.demo-readout { padding: 10px 16px; font-size: 12px; border-top: 1px solid #dedcd4; color: #66645d; font-variant-numeric: tabular-nums; }

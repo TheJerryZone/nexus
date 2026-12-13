@@ -292,7 +292,7 @@ export class CanvasRenderer {
 
   private drawReplay(f: SceneFrame, x: number): void {
     const ctx = this.sctx;
-    ctx.fillStyle = 'rgba(59, 130, 246, 0.05)';
+    ctx.fillStyle = 'rgba(31, 95, 168, 0.05)';
     ctx.fillRect(x, 0, f.plotWidth - x, f.timeAxisTop);
     ctx.strokeStyle = f.theme.accent;
     ctx.lineWidth = 1;
@@ -340,7 +340,7 @@ export class CanvasRenderer {
     }
     ctx.textAlign = 'left';
     if (f.lastPrice && f.lastPrice.y > 0 && f.lastPrice.y < f.main.top + f.main.height) {
-      this.axisTag(ctx, f.plotWidth, f.width - f.plotWidth, f.lastPrice.y, f.lastPrice.label, f.lastPrice.color, '#04121a', t.fontFamily);
+      this.axisTag(ctx, f.plotWidth, f.width - f.plotWidth, f.lastPrice.y, f.lastPrice.label, f.lastPrice.color, '#ffffff', t.fontFamily);
     }
   }
 
@@ -387,7 +387,7 @@ export class CanvasRenderer {
   private drawStatus(f: SceneFrame, text: string): void {
     const ctx = this.sctx;
     if (f.candles.length) {
-      ctx.fillStyle = 'rgba(7, 11, 20, 0.6)';
+      ctx.fillStyle = 'rgba(251, 250, 247, 0.6)';
       ctx.fillRect(0, 0, f.plotWidth, f.timeAxisTop);
     }
     ctx.font = `500 13px ${f.theme.fontFamily}`;

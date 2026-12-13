@@ -394,11 +394,11 @@ export class MarketFeed {
 }
 
 const BADGES: Partial<Record<FeedPhase, { label: string; color: string }>> = {
-  live: { label: 'LIVE', color: '#22d3ee' },
-  polling: { label: 'DELAYED', color: '#94a3b8' },
-  connecting: { label: 'HISTORICAL', color: '#94a3b8' },
-  reconnecting: { label: 'RECONNECTING', color: '#f59e0b' },
-  'rate-limited': { label: 'RATE LIMITED', color: '#f59e0b' },
-  unconfigured: { label: 'HISTORICAL', color: '#94a3b8' },
-  error: { label: 'ERROR', color: '#f97362' },
+  live: { label: 'LIVE', color: '#12805c' },
+  polling: { label: 'DELAYED', color: '#6f6d66' },
+  connecting: { label: 'HISTORICAL', color: '#6f6d66' },
+  reconnecting: { label: 'RECONNECTING', color: '#b06a00' },
+  'rate-limited': { label: 'RATE LIMITED', color: '#b06a00' },
+  unconfigured: { label: 'HISTORICAL', color: '#6f6d66' },
+  error: { label: 'ERROR', color: '#c8382d' },
 };

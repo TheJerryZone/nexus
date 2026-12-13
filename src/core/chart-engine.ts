@@ -72,24 +72,24 @@ export interface HistoryOptions {
 }
 
 export const DEFAULT_THEME: ChartTheme = {
-  background: '#070b14',
-  grid: 'rgba(148, 163, 184, 0.07)',
-  text: '#c4cdda',
-  textMuted: '#6b7a90',
-  axisBorder: 'rgba(148, 163, 184, 0.16)',
-  up: '#22d3ee',
-  down: '#f97362',
-  upVolume: 'rgba(34, 211, 238, 0.28)',
-  downVolume: 'rgba(249, 115, 98, 0.28)',
-  line: '#38bdf8',
-  lineFill: 'rgba(56, 189, 248, 0.16)',
-  crosshair: 'rgba(196, 205, 218, 0.45)',
-  crosshairLabel: '#1e293b',
-  crosshairLabelText: '#e2e8f0',
-  selection: 'rgba(56, 189, 248, 0.12)',
-  accent: '#3b82f6',
-  alert: '#f59e0b',
-  fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  background: '#fbfaf7',
+  grid: 'rgba(60, 58, 50, 0.11)',
+  text: '#2a2a27',
+  textMuted: '#77746b',
+  axisBorder: 'rgba(60, 58, 50, 0.26)',
+  up: '#12805c',
+  down: '#c8382d',
+  upVolume: 'rgba(18, 128, 92, 0.28)',
+  downVolume: 'rgba(200, 56, 45, 0.28)',
+  line: '#1f5fa8',
+  lineFill: 'rgba(31, 95, 168, 0.16)',
+  crosshair: 'rgba(60, 58, 50, 0.45)',
+  crosshairLabel: '#1b1b19',
+  crosshairLabelText: '#f4f3ef',
+  selection: 'rgba(31, 95, 168, 0.12)',
+  accent: '#1f5fa8',
+  alert: '#b06a00',
+  fontFamily: "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
 export const DEFAULT_CONFIG: ChartConfig = {
@@ -110,10 +110,10 @@ export const DEFAULT_CONFIG: ChartConfig = {
 };
 
 const SOURCE_BADGES: Record<DataSource, { label: string; color: string }> = {
-  live: { label: 'LIVE', color: '#22d3ee' },
-  historical: { label: 'HISTORICAL', color: '#94a3b8' },
-  synthetic: { label: 'SYNTHETIC DATA', color: '#f59e0b' },
-  chaos: { label: 'CHAOS SIMULATION', color: '#f97316' },
+  live: { label: 'LIVE', color: '#12805c' },
+  historical: { label: 'HISTORICAL', color: '#6f6d66' },
+  synthetic: { label: 'SYNTHETIC DATA', color: '#b06a00' },
+  chaos: { label: 'CHAOS SIMULATION', color: '#c2570c' },
 };
 
 const QUALITY_LOG_SIZE = 500;
@@ -713,7 +713,7 @@ export class ChartEngine {
 
     const replayX = this.state.replayCursor !== null && count > 0 ? time.indexToX(count - 1) + half : null;
     const meta = this.state.meta;
-    const badge = this.state.replayCursor !== null ? { label: meta && (meta.source === 'synthetic' || meta.source === 'chaos') ? 'SYNTHETIC REPLAY' : 'REPLAY', color: '#c084fc' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
+    const badge = this.state.replayCursor !== null ? { label: meta && (meta.source === 'synthetic' || meta.source === 'chaos') ? 'SYNTHETIC REPLAY' : 'REPLAY', color: '#6b4fbb' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
 
     return {
       width: layout.width,

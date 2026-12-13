@@ -3,19 +3,19 @@ import { formatDateTime, formatPercent, formatPrice, formatVolume, type Candle, 
 import { h } from './dom.ts';
 
 export const OUTCOME_COLOR: Record<ProcessingOutcome, string> = {
-  created: '#38bdf8',
-  updated: '#64748b',
-  'out-of-order': '#f59e0b',
-  'late-update': '#fb923c',
-  superseded: '#a78bfa',
-  duplicate: '#94a3b8',
-  revised: '#22d3ee',
-  reconciled: '#2dd4bf',
-  unchanged: '#334155',
-  rejected: '#f97362',
+  created: '#1f5fa8',
+  updated: '#85827a',
+  'out-of-order': '#b06a00',
+  'late-update': '#c2570c',
+  superseded: '#7a63c7',
+  duplicate: '#6f6d66',
+  revised: '#12805c',
+  reconciled: '#0f7d76',
+  unchanged: '#b5b2a8',
+  rejected: '#c8382d',
 };
 
-export const LEVEL_COLOR: Record<VolLevel, string> = { low: '#38bdf8', normal: '#94a3b8', high: '#f59e0b', extreme: '#f97362' };
+export const LEVEL_COLOR: Record<VolLevel, string> = { low: '#1f5fa8', normal: '#6f6d66', high: '#b06a00', extreme: '#c8382d' };
 
 export function chip(text: string, color: string, extra = ''): HTMLSpanElement {
   const el = h('span', { class: `chip ${extra}`.trim(), text });
