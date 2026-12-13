@@ -417,7 +417,7 @@ export function createChaosView(): ChaosView {
     }
     const info = scenarioInfo(run.scenario);
     investigatePanel.replaceChildren(
-      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#f59e0b' : RECOVERY_COLOR[run.recovery])),
+      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), run.stopped ? h('span', { class: 'run-tag', text: 'stopped early' }) : '', h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#f59e0b' : RECOVERY_COLOR[run.recovery])),
       h('p', { class: 'run-config mono', text: configText(run) }),
       h('p', { class: 'run-expect', text: `Expected: ${info.expectation(run.config, theLab.interval.ms)}` }),
       statusBox(run),

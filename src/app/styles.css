@@ -485,7 +485,7 @@ button.tab-link { border: 0; background: none; font-family: inherit; cursor: poi
 .runs-table th, .runs-table td { white-space: nowrap; }
 .runs-table .cfg { white-space: normal; min-width: 160px; text-align: left; color: var(--muted); font-size: 10.5px; }
 .run-name { display: block; color: var(--text); }
-.run-tag { display: inline-block; margin-top: 2px; font-size: 10px; color: var(--warn); }
+.run-tag { display: inline-block; margin: 2px 0 0 6px; font-size: 10px; color: var(--warn); }
 .action-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 11px; }
 .action-list li { display: grid; grid-template-columns: 62px 1fr; gap: 8px; line-height: 1.4; }
 .action-list li.note { display: block; color: var(--muted); font-family: var(--sans); }
