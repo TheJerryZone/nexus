@@ -82,7 +82,9 @@ export function createWorkspace(): Workspace {
   const pill = h('div', { class: 'status-pill', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'dot' }), h('span', { class: 'label' }));
   const statusDetail = h('div', { class: 'status-detail' });
   const chartHost = h('div', { class: 'chart-host' });
-  const panel = h('aside', { class: 'inspector', 'aria-label': 'Inspection panel' });
+  const panel = h('div', { class: 'inspector-body', id: 'inspector-body' });
+  const inspectorToggle = h('button', { type: 'button', class: 'inspector-toggle', 'aria-expanded': 'false', 'aria-controls': 'inspector-body' }, h('span', { class: 'grip', 'aria-hidden': 'true' }), h('span', { class: 'inspector-toggle-label', text: 'Show details' }));
+  const inspector = h('aside', { class: 'inspector', 'aria-label': 'Inspection panel', 'data-expanded': 'false' }, inspectorToggle, panel);
   const timeline = h('div', { class: 'timeline' });
   const footer = h('div', { class: 'live-footer mono' });
 
@@ -97,7 +99,7 @@ export function createWorkspace(): Workspace {
       h('div', { class: 'ticker-meta' }, pill, statusDetail, updated),
     ),
     h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg, resetBtn),
-    h('div', { class: 'ws-body' }, h('div', { class: 'ws-main' }, chartHost, timeline), panel),
+    h('div', { class: 'ws-body' }, h('div', { class: 'ws-main' }, chartHost, timeline), inspector),
     footer,
   );
 
@@ -207,6 +209,34 @@ export function createWorkspace(): Workspace {
     for (const x of typeSeg.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
   });
   resetBtn.addEventListener('click', () => chart.resetView());
+  const setExpanded = (open: boolean) => {
+    inspector.dataset.expanded = String(open);
+    inspectorToggle.setAttribute('aria-expanded', String(open));
+    setText(inspectorToggle.querySelector('.inspector-toggle-label')!, open ? 'Hide details' : 'Show details');
+  };
+  let dragStart: number | null = null;
+  inspectorToggle.addEventListener('click', () => setExpanded(inspector.dataset.expanded !== 'true'));
+  inspectorToggle.addEventListener('pointerdown', (e) => {
+    dragStart = e.clientY;
+    inspectorToggle.setPointerCapture?.(e.pointerId);
+  });
+  inspectorToggle.addEventListener('pointerup', (e) => {
+    if (dragStart === null) return;
+    const dy = e.clientY - dragStart;
+    dragStart = null;
+    if (Math.abs(dy) > 30) {
+      e.preventDefault();
+      setExpanded(dy < 0);
+      suppressClick = true;
+    }
+  });
+  let suppressClick = false;
+  inspectorToggle.addEventListener('click', (e) => {
+    if (suppressClick) {
+      suppressClick = false;
+      e.stopImmediatePropagation();
+    }
+  }, true);
 
   const ticker = setInterval(renderStatus, 1000);
   load();

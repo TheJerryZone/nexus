@@ -40,7 +40,7 @@ export function generateCandles(options: SyntheticOptions): Candle[] {
   const rand = mulberry32(options.seed ?? 7);
   const ms = options.interval.ms;
   const last = bucketStart(options.endTime, options.interval);
-  const base = (options.baseVolatility ?? 0.0016) * Math.sqrt(ms / 60_000);
+  const base = Math.min(0.03, (options.baseVolatility ?? 0.0016) * Math.sqrt(ms / 60_000));
   let price = options.startPrice ?? 100;
   let regime = 1;
   const out: Candle[] = [];

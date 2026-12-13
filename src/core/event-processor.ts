@@ -48,6 +48,9 @@ export interface ProcessorListeners {
 interface MutableMeta {
   snapshotAsOf: number;
   lastTradeTime: number;
+  lastTradeId: string;
+  firstTradeTime: number;
+  firstTradeId: string;
   events: number;
   revisions: number;
   lateEvents: number;
@@ -183,6 +186,9 @@ export class EventProcessor {
       m = {
         snapshotAsOf: Number.NEGATIVE_INFINITY,
         lastTradeTime: Number.NEGATIVE_INFINITY,
+        lastTradeId: '',
+        firstTradeTime: Number.POSITIVE_INFINITY,
+        firstTradeId: '',
         events: 0,
         revisions: 0,
         lateEvents: 0,
@@ -212,6 +218,23 @@ export class EventProcessor {
     if (bucket > this.latestBucket) this.latestBucket = bucket;
   }
 
+  private isLatest(event: TradeEvent, m: MutableMeta): boolean {
+    return event.eventTime > m.lastTradeTime || (event.eventTime === m.lastTradeTime && (event.id ?? '') >= m.lastTradeId);
+  }
+
+  private markLatest(event: TradeEvent, m: MutableMeta): void {
+    m.lastTradeTime = event.eventTime;
+    m.lastTradeId = event.id ?? '';
+  }
+
+  private withOpen(next: Candle, event: TradeEvent, m: MutableMeta): Candle {
+    const id = event.id ?? '';
+    if (!(event.eventTime < m.firstTradeTime || (event.eventTime === m.firstTradeTime && id < m.firstTradeId))) return next;
+    m.firstTradeTime = event.eventTime;
+    m.firstTradeId = id;
+    return Number.isFinite(m.snapshotAsOf) || next.open === event.price ? next : { ...next, open: event.price };
+  }
+
   private processTrade(event: TradeEvent): ProcessingRecord {
     const bucket = this.aggregator.bucket(event.eventTime);
     const existing = this.store.get(bucket) ?? null;
@@ -226,14 +249,18 @@ export class EventProcessor {
       if (lateness > this.options.maxLateBuckets) {
         return this.reject(event, bucket, `Arrived ${lateness} intervals late, outside the ${this.options.maxLateBuckets}-interval window`);
       }
-      const updateClose = event.eventTime >= m.lastTradeTime;
-      const next = existing
-        ? this.aggregator.apply(existing, event.price, event.volume, updateClose)
-        : this.aggregator.open(event.eventTime, event.price, event.volume);
+      const updateClose = this.isLatest(event, m);
+      const next = this.withOpen(
+        existing
+          ? this.aggregator.apply(existing, event.price, event.volume, updateClose)
+          : this.aggregator.open(event.eventTime, event.price, event.volume),
+        event,
+        m,
+      );
       this.store.upsert(next);
       m.events++;
       m.lateEvents++;
-      if (updateClose) m.lastTradeTime = event.eventTime;
+      if (updateClose) this.markLatest(event, m);
       this.counters.accepted++;
       this.counters.late++;
       this.counters.updated++;
@@ -242,24 +269,28 @@ export class EventProcessor {
     }
     if (!existing || bucket > this.latestBucket) {
       this.advanceTo(bucket, event.symbol);
-      const next = existing
-        ? this.aggregator.apply(existing, event.price, event.volume, true)
-        : this.aggregator.open(event.eventTime, event.price, event.volume);
+      const next = this.withOpen(
+        existing
+          ? this.aggregator.apply(existing, event.price, event.volume, true)
+          : this.aggregator.open(event.eventTime, event.price, event.volume),
+        event,
+        m,
+      );
       this.store.upsert(next);
       m.events++;
-      m.lastTradeTime = event.eventTime;
+      this.markLatest(event, m);
       this.counters.accepted++;
       this.counters.created++;
       return this.emit(event, 'created', bucket, existing, next, 'Opened a new candle');
     }
-    const updateClose = event.eventTime >= m.lastTradeTime;
-    const next = this.aggregator.apply(existing, event.price, event.volume, updateClose);
+    const updateClose = this.isLatest(event, m);
+    const next = this.withOpen(this.aggregator.apply(existing, event.price, event.volume, updateClose), event, m);
     this.store.upsert(next);
     m.events++;
     this.counters.accepted++;
     this.counters.updated++;
     if (updateClose) {
-      m.lastTradeTime = event.eventTime;
+      this.markLatest(event, m);
       return this.emit(event, 'updated', bucket, existing, next, 'Updated the live candle');
     }
     m.outOfOrderEvents++;
