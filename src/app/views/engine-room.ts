@@ -1,6 +1,8 @@
 import type { NexusChart } from '../../adapters/canvas/index.ts';
 import { h, setText } from '../dom.ts';
 import { drawSpark } from '../spark.ts';
+import { pipelineStages } from '../engine-metrics.ts';
+import { METRIC_DEFS, type RunMetrics } from '../../intelligence/chaos.ts';
 import type { ChaosView } from './chaos-view.ts';
 import type { Workspace } from '../workspace.ts';
 
@@ -17,6 +19,13 @@ interface Stage {
   readonly metrics: Metric[];
   readonly rate: number;
   readonly state?: 'ok' | 'warn' | 'bad' | 'idle';
+  readonly key?: string;
+}
+
+let requestedMode: 'live' | 'chaos' | null = null;
+
+export function requestEngineMode(mode: 'live' | 'chaos'): void {
+  requestedMode = mode;
 }
 
 interface HealthPayload {
@@ -40,14 +49,17 @@ const KPI_DEFS = [
 type KpiId = (typeof KPI_DEFS)[number]['id'];
 
 export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () => ChaosView | null): { destroy(): void } {
-  let mode: 'live' | 'chaos' = 'live';
+  let mode: 'live' | 'chaos' = requestedMode ?? (getChaos()?.lab.activeRun ? 'chaos' : 'live');
+  requestedMode = null;
   const modeSeg = h(
     'div',
     { class: 'seg', role: 'radiogroup', 'aria-label': 'Engine instance' },
-    h('button', { type: 'button', role: 'radio', 'data-mode': 'live', 'aria-checked': 'true', text: 'Live market engine' }),
-    h('button', { type: 'button', role: 'radio', 'data-mode': 'chaos', 'aria-checked': 'false', text: 'Chaos Lab engine' }),
+    h('button', { type: 'button', role: 'radio', 'data-mode': 'live', 'aria-checked': String(mode === 'live'), text: 'Live market engine' }),
+    h('button', { type: 'button', role: 'radio', 'data-mode': 'chaos', 'aria-checked': String(mode === 'chaos'), text: 'Chaos Lab engine · synthetic' }),
   );
   const subtitle = h('p', { class: 'muted' });
+  const synthNote = h('div', { class: 'er-synth', role: 'note', hidden: true });
+  const experiment = h('section', { class: 'er-experiment', hidden: true, 'aria-label': 'Chaos Lab experiment measurements' });
   const kpis = h('div', { class: 'kpi-grid' });
   const pipeline = h('ol', { class: 'pipeline', 'aria-label': 'Processing pipeline' });
   const perf = h('div', { class: 'perf' });
@@ -55,8 +67,10 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
     'section',
     { class: 'fullview engine-room' },
     h('header', { class: 'er-head' }, h('div', {}, h('h1', { class: 'er-title', text: 'Engine Room' }), subtitle), modeSeg),
+    synthNote,
+    experiment,
     kpis,
-    h('h2', { class: 'inspect-title', text: 'Pipeline' }),
+    h('h2', { class: 'inspect-title', text: 'Pipeline · incoming → validation → deduplication → ordering → aggregation → candle store → scale → rendering' }),
     pipeline,
     h('h2', { class: 'inspect-title', text: 'Rendering and memory' }),
     perf,
@@ -166,65 +180,36 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
     ];
   };
 
-  const coreStages = (chart: NexusChart, c: ReturnType<NexusChart['getCounters']>, s: ReturnType<NexusChart['getStats']>, r: ReturnType<NexusChart['resources']>): Stage[] => [
-    {
-      id: 'processor',
-      name: 'Event processor',
-      role: 'Validates, de-duplicates, orders and classifies every event',
-      state: c.rejected ? 'warn' : 'ok',
-      rate: sample(`${mode}-proc`, c.received, 1),
-      metrics: [
-        { label: 'Received', value: c.received },
-        { label: 'Accepted', value: c.accepted },
-        { label: 'Duplicates', value: c.duplicates },
-        { label: 'Out of order', value: c.outOfOrder },
-        { label: 'Late', value: c.late },
-        { label: 'Superseded', value: c.superseded },
-        { label: 'Rejected', value: c.rejected },
-      ],
-    },
-    {
-      id: 'aggregator',
-      name: 'Candle aggregator + store',
-      role: 'Buckets trades into candles, merges history, fills gaps',
-      state: 'ok',
-      rate: sample(`${mode}-agg`, c.created + c.updated, 1),
-      metrics: [
-        { label: 'Candles', value: chart.getAllCandles().length },
-        { label: 'Created', value: c.created },
-        { label: 'Updated', value: c.updated },
-        { label: 'Revisions', value: c.revisions },
-        { label: 'Reconciled', value: c.reconciled },
-        { label: 'Gaps', value: c.gaps },
-      ],
-    },
-    {
-      id: 'renderer',
-      name: 'Canvas renderer',
-      role: 'Draws only visible candles; scene and overlay layers redraw separately',
-      state: 'ok',
-      rate: sample(`${mode}-render`, s.sceneRenders + s.overlayRenders, 1),
-      metrics: [
-        { label: 'Scene frames', value: s.sceneRenders },
-        { label: 'Overlay frames', value: s.overlayRenders },
-        { label: 'Last scene', value: `${s.lastSceneMs.toFixed(2)} ms` },
-        { label: 'Visible bars', value: s.visibleBars },
-      ],
-    },
-    {
-      id: 'subscribers',
-      name: 'Subscribers',
-      role: 'Panels and tools listening to engine events',
-      state: 'ok',
-      rate: sample(`${mode}-data`, s.dataUpdates, 1),
-      metrics: [
-        { label: 'Subscriptions', value: r.subscriptions },
-        { label: 'DOM listeners', value: r.listeners },
-        { label: 'Data updates', value: s.dataUpdates },
-        { label: 'Recorder records', value: mode === 'live' ? ws.recorder.size : '—' },
-      ],
-    },
-  ];
+  const coreStages = (chart: NexusChart, _c: ReturnType<NexusChart['getCounters']>, s: ReturnType<NexusChart['getStats']>, r: ReturnType<NexusChart['resources']>): Stage[] => {
+    const state = chart.getState();
+    const stages = pipelineStages({
+      counters: chart.getCounters(),
+      stats: s,
+      candles: chart.getAllCandles(),
+      visibleRange: state.visibleRange,
+      barSpacing: state.viewport.barSpacing,
+      qualityEvents: chart.getQualityEvents().length,
+      precision: state.meta?.precision ?? 2,
+    });
+    return [
+      ...stages.map((p) => ({ id: p.id, name: p.name, role: p.role, state: p.state, metrics: [...p.metrics], key: `${mode}-${p.id}`, rate: sample(`${mode}-${p.id}`, p.total, 1) })),
+      {
+        id: 'subscribers',
+        name: 'Subscribers',
+        role: 'Panels and tools listening to engine events',
+        state: 'ok',
+        key: `${mode}-subscribers`,
+        rate: sample(`${mode}-subscribers`, s.dataUpdates, 1),
+        metrics: [
+          { label: 'Subscriptions', value: r.subscriptions },
+          { label: 'DOM listeners', value: r.listeners },
+          { label: 'Data updates', value: s.dataUpdates },
+          { label: 'Recorder records', value: mode === 'live' ? ws.recorder.size : view()?.recorder.size ?? '—' },
+        ],
+      },
+    ];
+  };
+  const view = () => getChaos();
 
   const chaosStages = (view: ChaosView): Stage[] => {
     const lab = view.lab;
@@ -232,7 +217,8 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
     return [
       {
         id: 'generator',
-        name: 'Chaos generator',
+        key: 'chaos-gen',
+        name: 'Incoming · generator',
         role: 'Synthetic CHAOS/SIM trades with a ground-truth copy',
         state: lab.running ? 'ok' : 'idle',
         rate: sample('chaos-gen', st.generated, 1),
@@ -244,7 +230,8 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
       },
       {
         id: 'network',
-        name: 'Network simulator',
+        key: 'chaos-net',
+        name: 'Incoming · network simulator',
         role: 'Injects duplicates, delays, reordering, gaps and disconnects',
         state: lab.link === 'connected' ? 'ok' : lab.link === 'disconnected' ? 'bad' : 'warn',
         rate: sample('chaos-net', st.delivered, 1),
@@ -281,7 +268,7 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
     });
     pipeline.replaceChildren(...next);
     for (const st of stages) {
-      const key = st.id === 'processor' ? `${mode}-proc` : st.id === 'aggregator' ? `${mode}-agg` : st.id === 'renderer' ? `${mode}-render` : st.id === 'subscribers' ? `${mode}-data` : st.id === 'generator' ? 'chaos-gen' : st.id === 'network' ? 'chaos-net' : st.id;
+      const key = st.key ?? st.id;
       const canvas = pipeline.querySelector<HTMLCanvasElement>(`[data-id="${st.id}"] .stage-spark`);
       if (canvas) drawSpark(canvas, history.get(key) ?? [], st.state === 'bad' ? '#f97362' : st.state === 'warn' ? '#f59e0b' : '#38bdf8');
     }
@@ -315,6 +302,7 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
       drawSpark(el.canvas, history.get(`kpi-${mode}-${k.id}`) ?? [], k.color);
     }
     renderStages(mode === 'chaos' && chaos ? chaosStages(chaos) : liveStages(ws.chart));
+    renderExperiment(mode === 'chaos' ? chaos : null);
     const mem = chart.getAllCandles().length;
     perf.replaceChildren(
       ...[
@@ -329,6 +317,37 @@ export function mountEngineRoom(host: HTMLElement, ws: Workspace, getChaos: () =
       ].map(([k, v]) => h('div', { class: 'kpi' }, h('span', { class: 'kpi-label', text: k }), h('span', { class: 'kpi-value mono', text: v }))),
     );
     setText(subtitle, mode === 'chaos' ? (chaos ? 'Instrumenting the Chaos Lab engine (CHAOS/SIM, synthetic test stream).' : 'Open Chaos Lab once to start its engine.') : `Instrumenting the live engine for ${ws.meta().symbol} · ${ws.interval().label}. Counters are measured, not estimated.`);
+  };
+
+  const fmtMetric = (k: keyof RunMetrics, v: number | null) => (v === null ? '—' : k === 'processingMs' ? `${v.toFixed(2)} ms` : k === 'throughput' ? `${Math.round(v).toLocaleString()} ev/s` : k === 'recoveryMs' ? `${(v / 1000).toFixed(0)} s stream` : v.toLocaleString());
+  const renderExperiment = (chaos: ChaosView | null) => {
+    synthNote.hidden = mode !== 'chaos';
+    experiment.hidden = mode !== 'chaos' || !chaos;
+    if (mode !== 'chaos') return;
+    setText(synthNote, 'SYNTHETIC ENGINE · Every number below comes from the separate Chaos Lab engine (CHAOS/SIM). It is never combined with the live market engine.');
+    if (!chaos) return;
+    const lab = chaos.lab;
+    const run = lab.activeRun ?? [...lab.history].reverse().find((r) => !r.auxiliary) ?? null;
+    if (!run) {
+      experiment.replaceChildren(h('p', { class: 'inspect-note', text: 'No experiment has run yet. Start one in Chaos Lab to see its measurements here.' }));
+      return;
+    }
+    const c = chaos.chart.getCounters();
+    const live = !run.metrics;
+    const partial: Partial<Record<keyof RunMetrics, number | null>> = run.metrics ?? {
+      received: c.received - run.before.counters.received,
+      accepted: c.accepted - run.before.counters.accepted,
+      rejected: c.rejected - run.before.counters.rejected,
+      duplicates: c.duplicates - run.before.counters.duplicates,
+      late: c.late - run.before.counters.late,
+      outOfOrder: c.outOfOrder - run.before.counters.outOfOrder,
+      maxBacklog: run.maxBacklog,
+    };
+    experiment.replaceChildren(
+      h('header', { class: 'er-exp-head' }, h('strong', { text: `Experiment #${run.id} · ${run.label}` }), h('span', { class: 'chip', style: `--chip:${run.phase === 'running' ? '#f59e0b' : run.recovery === 'recovered' ? '#22d3ee' : '#f97362'}`, text: run.phase === 'running' ? 'running' : run.recovery })),
+      h('p', { class: 'inspect-note', text: live ? 'Measuring; values so far, taken from the synthetic engine counters.' : `Settled. Measured on the synthetic engine; seed ${run.seed}, experiment ${run.experiment}.` }),
+      h('dl', { class: 'er-exp-metrics mono' }, ...METRIC_DEFS.filter((d) => d.key in partial).flatMap((d) => [h('dt', { text: d.label, title: d.definition }), h('dd', { text: fmtMetric(d.key, partial[d.key] ?? null) })])),
+    );
   };
 
   modeSeg.addEventListener('click', (e) => {
