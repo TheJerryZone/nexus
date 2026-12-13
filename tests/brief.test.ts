@@ -80,6 +80,9 @@ describe('move brief', () => {
     expect(fixed.dataVerdict).toBe('corrected');
     expect(fixed.data.lines.join(' ')).toMatch(/1 candle changed after first being drawn/);
     expect(fixed.data.lines.join(' ')).toMatch(/1 event rejected/);
+    const outside = brief(all, t, all[449].time, [record(1, t, 'created'), record(2, all[450].time, 'revised')])!;
+    expect(outside.dataVerdict).toBe('clean');
+    expect(outside.data.lines[0]).toBe('Built from 1 recorded event.');
   });
 
   it('counts missing intervals inside the window', () => {

@@ -22,7 +22,7 @@ import {
   type VolMeasure,
 } from '../../intelligence/vol-memory.ts';
 import { h, setText } from '../dom.ts';
-import { handoff, investigate, takeHandoff } from '../handoff.ts';
+import { handoff, investigate, onHandoff, takeHandoff } from '../handoff.ts';
 import { chip, definitionList, section, LEVEL_COLOR } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
@@ -736,15 +736,20 @@ export const volatilityDestination: WorkspaceDestination = {
     };
     const off = ws.onChange(throttled);
     tick();
-    const request = takeHandoff('volatility', { symbol: ws.meta().symbol, interval: iv().id });
-    const target = request?.candleTime ?? ws.asOf();
-    const regime = target === null ? null : (m.regimeAt(target) ?? null);
-    if (regime) selectRegime(regime, true);
-    if (target !== null) ws.chart.select(target);
+    const applyRequest = () => {
+      const request = takeHandoff('volatility', { symbol: ws.meta().symbol, interval: iv().id });
+      const target = request?.candleTime ?? ws.asOf();
+      const regime = target === null ? null : (m.regimeAt(target) ?? null);
+      if (regime) selectRegime(regime, true);
+      if (target !== null) ws.chart.select(target);
+    };
+    applyRequest();
+    const offHandoff = onHandoff('volatility', applyRequest);
     return {
       destroy() {
         destroyed = true;
         off();
+        offHandoff();
         offSelect();
         abort.abort();
         if (pending) clearTimeout(pending);

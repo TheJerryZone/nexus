@@ -4,18 +4,18 @@ import { h } from './dom.ts';
 
 export const OUTCOME_COLOR: Record<ProcessingOutcome, string> = {
   created: '#1a2fd6',
-  updated: '#857f6b',
+  updated: '#5c584a',
   'out-of-order': '#a87400',
   'late-update': '#c2570c',
   superseded: '#b44a92',
   duplicate: '#6b6654',
   revised: '#1a2fd6',
   reconciled: '#0f7d76',
-  unchanged: '#b0a991',
+  unchanged: '#5c584a',
   rejected: '#e0401c',
 };
 
-export const LEVEL_COLOR: Record<VolLevel, string> = { low: '#0f7d76', normal: '#6b6654', high: '#a87400', extreme: '#e0401c' };
+export const LEVEL_COLOR: Record<VolLevel, string> = { low: '#0f7d76', normal: '#6b6654', high: '#7d5600', extreme: '#e0401c' };
 
 export function chip(text: string, color: string, extra = ''): HTMLSpanElement {
   const el = h('span', { class: `chip ${extra}`.trim(), text });

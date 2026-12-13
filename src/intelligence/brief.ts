@@ -93,17 +93,18 @@ export function buildBrief(input: BriefInput): MoveBrief | null {
 
   const outcomes: Record<string, number> = {};
   const touched = new Set<number>();
-  for (const r of input.records) {
+  const records = input.records.filter((r) => r.candleTime !== null && r.candleTime >= first.time && r.candleTime <= last.time);
+  for (const r of records) {
     outcomes[r.outcome] = (outcomes[r.outcome] ?? 0) + 1;
     if (r.candleTime !== null && (r.outcome === 'revised' || r.outcome === 'reconciled' || r.outcome === 'late-update' || r.outcome === 'out-of-order')) touched.add(r.candleTime);
   }
   const rejected = (outcomes.rejected ?? 0) + (outcomes.duplicate ?? 0);
-  const dataVerdict = !input.records.length ? 'unrecorded' : touched.size ? 'corrected' : 'clean';
+  const dataVerdict = !records.length ? 'unrecorded' : touched.size ? 'corrected' : 'clean';
   const dataLines: string[] = [];
   if (dataVerdict === 'unrecorded') {
     dataLines.push('No processing events are retained for this period, so how these candles were built cannot be shown.');
   } else {
-    dataLines.push(`Built from ${plural(input.records.length, 'recorded event')}.`);
+    dataLines.push(`Built from ${plural(records.length, 'recorded event')}.`);
     dataLines.push(touched.size ? `${plural(touched.size, 'candle')} changed after first being drawn, through late data or provider corrections.` : 'No candle was changed after it was first drawn.');
     if (rejected) dataLines.push(`${plural(rejected, 'event')} rejected as duplicate or invalid; none reached the chart.`);
   }

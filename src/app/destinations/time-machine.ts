@@ -4,7 +4,7 @@ import { MAX_REPLAY_SPEED, MIN_REPLAY_SPEED, REPLAY_SPEEDS, ReplayController, ty
 import { BookmarkStore, comparePeriods, inspectDataset, investigateCandle, periodStats, previousNotable, regimeTransitions, replayStats, type Bookmark, type KeyValueStore, type PeriodStats } from '../../intelligence/time-machine.ts';
 import { VolatilityMemory } from '../../intelligence/vol-memory.ts';
 import { h, setText } from '../dom.ts';
-import { handoff, investigate, takeHandoff } from '../handoff.ts';
+import { handoff, investigate, onHandoff, takeHandoff } from '../handoff.ts';
 import { candleDiff, chip, definitionList, section, LEVEL_COLOR } from '../widgets.ts';
 import { browserStorage } from '../preferences.ts';
 import type { WorkspaceDestination } from './types.ts';
@@ -972,11 +972,15 @@ export const timeMachineDestination: WorkspaceDestination = {
     render();
     const carried = ws.asOf();
     ws.setAsOf(null);
-    const request = takeHandoff('time-machine');
-    const transient = (time: number, to: number | null, label: string): Bookmark => ({ id: '', kind: to === null ? 'start' : 'range', label, symbol: request?.symbol ?? ws.meta().symbol, interval: request?.interval ?? iv().id, time, to, createdAt: 0 });
-    if (request?.from !== undefined && request.to !== undefined && request.to > request.from) openBookmark(transient(request.from, request.to, 'the selected period'));
-    else if (request?.candleTime !== undefined) openBookmark(transient(request.candleTime, null, 'the selected candle'));
-    else if (carried !== null) openBookmark(transient(carried, null, 'the replay point'));
+    const applyRequest = (carried: number | null) => {
+      const request = takeHandoff('time-machine');
+      const transient = (time: number, to: number | null, label: string): Bookmark => ({ id: '', kind: to === null ? 'start' : 'range', label, symbol: request?.symbol ?? ws.meta().symbol, interval: request?.interval ?? iv().id, time, to, createdAt: 0 });
+      if (request?.from !== undefined && request.to !== undefined && request.to > request.from) openBookmark(transient(request.from, request.to, 'the selected period'));
+      else if (request?.candleTime !== undefined) openBookmark(transient(request.candleTime, null, 'the selected candle'));
+      else if (carried !== null) openBookmark(transient(carried, null, 'the replay point'));
+    };
+    applyRequest(carried);
+    offs.push(onHandoff('time-machine', () => applyRequest(null)));
     let destroyed = false;
     return {
       destroy() {

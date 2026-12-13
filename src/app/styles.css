@@ -7,11 +7,11 @@
   --border-strong: #8c8672;
   --text: #14140f;
   --muted: #5c584a;
-  --faint: #8a8470;
+  --faint: #676250;
   --accent: #1a2fd6;
   --up: #1a2fd6;
   --down: #e0401c;
-  --warn: #a87400;
+  --warn: #7d5600;
   --radius: 0;
   --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -720,3 +720,4 @@ button.tab-link { border: 0; background: none; font-family: inherit; cursor: poi
 .brief-part .btn { margin-top: 6px; }
 .brief-part-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 13px; }
 .brief-num { color: var(--down); font-size: 11px; }
+@media (max-width: 860px) { .explain-btn { order: -1; margin-left: 0; } }

@@ -47,6 +47,7 @@ export function createBriefDrawer(ws: Workspace, host: HTMLElement): BriefDrawer
   };
 
   const render = () => {
+    ws.syncMemory();
     const range = ws.chart.getState().visibleRange;
     const asOf = ws.asOf() ?? ws.chart.getState().replayCursor;
     const iv = ws.interval();
@@ -92,7 +93,15 @@ export function createBriefDrawer(ws: Workspace, host: HTMLElement): BriefDrawer
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !drawer.hidden) close();
+    if (drawer.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key !== 'Tab') return;
+    const items = [...drawer.querySelectorAll<HTMLElement>('button')];
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (document.activeElement === edge || !drawer.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+    }
   };
   closeBtn.addEventListener('click', close);
   scrim.addEventListener('click', close);
@@ -104,6 +113,7 @@ export function createBriefDrawer(ws: Workspace, host: HTMLElement): BriefDrawer
       render();
       drawer.hidden = false;
       scrim.hidden = false;
+      body.scrollTop = 0;
       closeBtn.focus();
     },
     close,
