@@ -1,15 +1,11 @@
 import { createChart, type NexusChart } from '../adapters/canvas/index.ts';
 import {
   DEFAULT_THEME,
-  formatDateTime,
   formatPercent,
   formatPrice,
-  formatVolume,
   INTERVALS,
   intervalById,
-  type CandleInfo,
   type ChartType,
-  type DataQualityEvent,
   type Interval,
   type SymbolMeta,
 } from '../core/index.ts';
@@ -17,11 +13,13 @@ import { CATALOG, DEFAULT_SYMBOL, findSymbol } from '../data/catalog.ts';
 import { LiveStream } from '../data/live-stream.ts';
 import { httpMarketApi } from '../data/market-api.ts';
 import { MarketFeed, type FeedQuote, type FeedStatus } from '../data/market-feed.ts';
+import { FlightRecorder } from '../intelligence/flight-recorder.ts';
+import { analyzeVolatility, type VolatilityAnalysis } from '../intelligence/volatility.ts';
 import { h, relativeTime, setText } from './dom.ts';
 
 const KIND_LABEL: Record<string, string> = { crypto: 'Crypto', forex: 'Forex', commodity: 'Commodities', stock: 'Stocks', etf: 'ETFs', index: 'Indices' };
 
-const PHASE_LABEL: Record<FeedStatus['phase'], string> = {
+export const PHASE_LABEL: Record<FeedStatus['phase'], string> = {
   idle: 'Idle',
   loading: 'Loading',
   connecting: 'Connecting',
@@ -33,14 +31,29 @@ const PHASE_LABEL: Record<FeedStatus['phase'], string> = {
   error: 'Error',
 };
 
-export interface LiveView {
+export interface WorkspaceSlots {
+  readonly panel: HTMLElement;
+  readonly timeline: HTMLElement;
+}
+
+export interface Workspace {
   readonly root: HTMLElement;
   readonly chart: NexusChart;
   readonly feed: MarketFeed;
+  readonly live: LiveStream;
+  readonly recorder: FlightRecorder;
+  readonly slots: WorkspaceSlots;
+  meta(): SymbolMeta;
+  interval(): Interval;
+  dataVersion(): number;
+  volatility(window: number): VolatilityAnalysis;
+  onChange(handler: () => void): () => void;
+  setAutopsyHandler(handler: (time: number) => void): void;
+  openAutopsy(time: number): void;
   destroy(): void;
 }
 
-export function createLiveView(): LiveView {
+export function createWorkspace(): Workspace {
   const symbolSelect = h('select', { class: 'symbol-select', 'aria-label': 'Market symbol' });
   const groups = new Map<string, HTMLOptGroupElement>();
   for (const s of CATALOG) {
@@ -53,31 +66,29 @@ export function createLiveView(): LiveView {
     g.append(h('option', { value: s.symbol, text: `${s.symbol} · ${s.name}` }));
   }
   const intervalSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Timeframe' });
-  for (const i of INTERVALS) intervalSeg.append(h('button', { type: 'button', role: 'radio', 'data-interval': i.id, 'aria-checked': 'false', text: i.label }));
+  for (const i of INTERVALS) intervalSeg.append(h('button', { type: 'button', role: 'radio', 'data-interval': i.id, 'aria-checked': 'false', text: i.label, title: `${i.label} candles` }));
   const typeSeg = h(
     'div',
     { class: 'seg', role: 'radiogroup', 'aria-label': 'Chart type' },
-    h('button', { type: 'button', role: 'radio', 'data-type': 'candles', 'aria-checked': 'true', text: 'Candles' }),
-    h('button', { type: 'button', role: 'radio', 'data-type': 'line', 'aria-checked': 'false', text: 'Line' }),
+    h('button', { type: 'button', role: 'radio', 'data-type': 'candles', 'aria-checked': 'true', text: 'Candles', title: 'Candlestick chart' }),
+    h('button', { type: 'button', role: 'radio', 'data-type': 'line', 'aria-checked': 'false', text: 'Line', title: 'Line chart of closes' }),
   );
+  const resetBtn = h('button', { type: 'button', class: 'tool-btn', title: 'Reset zoom and follow the latest candle', text: 'Reset view' });
 
   const name = h('div', { class: 'ticker-name' });
-  const price = h('div', { class: 'ticker-price mono', 'aria-live': 'off' });
+  const price = h('div', { class: 'ticker-price mono' });
   const change = h('div', { class: 'ticker-change mono' });
   const updated = h('div', { class: 'ticker-updated' });
   const pill = h('div', { class: 'status-pill', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'dot' }), h('span', { class: 'label' }));
   const statusDetail = h('div', { class: 'status-detail' });
-
   const chartHost = h('div', { class: 'chart-host' });
-  const inspectTitle = h('div', { class: 'inspect-title', text: 'Candle inspection' });
-  const inspectGrid = h('dl', { class: 'inspect-grid mono' });
-  const inspectNote = h('p', { class: 'inspect-note', text: 'Hover, tap or use the arrow keys to inspect a candle.' });
-  const qualityList = h('ol', { class: 'quality-list', 'aria-label': 'Data quality events' });
+  const panel = h('aside', { class: 'inspector', 'aria-label': 'Inspection panel' });
+  const timeline = h('div', { class: 'timeline' });
   const footer = h('div', { class: 'live-footer mono' });
 
   const root = h(
     'section',
-    { class: 'view live-view', 'aria-label': 'Live charts' },
+    { class: 'workspace' },
     h(
       'header',
       { class: 'ticker' },
@@ -85,18 +96,8 @@ export function createLiveView(): LiveView {
       h('div', { class: 'ticker-quote' }, price, change),
       h('div', { class: 'ticker-meta' }, pill, statusDetail, updated),
     ),
-    h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg),
-    h(
-      'div',
-      { class: 'live-body' },
-      chartHost,
-      h(
-        'aside',
-        { class: 'inspector', 'aria-label': 'Inspection panel' },
-        h('section', { class: 'panel' }, inspectTitle, inspectGrid, inspectNote),
-        h('section', { class: 'panel' }, h('div', { class: 'inspect-title', text: 'Data quality' }), qualityList),
-      ),
-    ),
+    h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg, resetBtn),
+    h('div', { class: 'ws-body' }, h('div', { class: 'ws-main' }, chartHost, timeline), panel),
     footer,
   );
 
@@ -104,51 +105,24 @@ export function createLiveView(): LiveView {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const live = new LiveStream({ url: `${proto}//${location.host}/ws` });
   const feed = new MarketFeed(chart, { api: httpMarketApi(), live });
+  const recorder = new FlightRecorder();
 
   let meta: SymbolMeta = findSymbol(DEFAULT_SYMBOL)!;
   let interval: Interval = intervalById('1min');
-  let selected: CandleInfo | null = null;
   let lastPrice: number | null = null;
+  let version = 0;
+  let notifyFrame = 0;
+  let autopsyHandler: ((time: number) => void) | null = null;
+  const volCache = new Map<number, { version: number; analysis: VolatilityAnalysis }>();
+  const listeners = new Set<() => void>();
 
-  const renderCandle = (info: CandleInfo | null, mode: 'hover' | 'selected' | 'latest') => {
-    if (!info) {
-      inspectGrid.replaceChildren();
-      inspectNote.hidden = false;
-      setText(inspectTitle, 'Candle inspection');
-      return;
-    }
-    const c = info.candle;
-    const p = meta.precision;
-    const delta = info.previous ? ((c.close - info.previous.close) / info.previous.close) * 100 : null;
-    const rows: [string, string][] = [
-      ['Time', formatDateTime(c.time, interval.ms)],
-      ['Open', formatPrice(c.open, p)],
-      ['High', formatPrice(c.high, p)],
-      ['Low', formatPrice(c.low, p)],
-      ['Close', formatPrice(c.close, p)],
-      ['Change', delta === null ? '—' : formatPercent(delta)],
-      ['Range', formatPrice(c.high - c.low, p)],
-      ['Volume', c.volume ? formatVolume(c.volume) : '—'],
-      ['Events', String(info.meta?.events ?? 0)],
-      ['Revisions', String(info.meta?.revisions ?? 0)],
-      ['Late', String(info.meta?.lateEvents ?? 0)],
-    ];
-    inspectGrid.replaceChildren(...rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]));
-    inspectNote.hidden = true;
-    setText(inspectTitle, mode === 'selected' ? 'Selected candle' : mode === 'hover' ? 'Hovered candle' : 'Latest candle');
-  };
-
-  const renderQuality = () => {
-    const events = chart.getQualityEvents().slice(-25).reverse();
-    if (!events.length) {
-      qualityList.replaceChildren(h('li', { class: 'empty', text: 'No data quality events yet.' }));
-      return;
-    }
-    qualityList.replaceChildren(
-      ...events.map((q: DataQualityEvent) =>
-        h('li', { class: `q-${q.kind}` }, h('span', { class: 'q-kind', text: q.kind }), h('span', { class: 'q-detail', text: q.detail }), h('time', { class: 'q-time mono', text: new Date(q.at).toLocaleTimeString() })),
-      ),
-    );
+  const notify = () => {
+    version++;
+    if (notifyFrame) return;
+    notifyFrame = requestAnimationFrame(() => {
+      notifyFrame = 0;
+      for (const l of [...listeners]) l();
+    });
   };
 
   const renderQuote = (q: FeedQuote | null) => {
@@ -189,10 +163,8 @@ export function createLiveView(): LiveView {
   };
 
   const load = () => {
-    selected = null;
     lastPrice = null;
     syncControls();
-    renderCandle(null, 'latest');
     renderQuote(null);
     feed.load(meta, interval);
   };
@@ -203,16 +175,16 @@ export function createLiveView(): LiveView {
       renderQuote(q);
       renderStatus();
     }),
-    feed.on('history', () => {
-      renderQuality();
-      renderStatus();
+    chart.subscribe('reset', () => {
+      recorder.reset();
+      notify();
     }),
-    chart.subscribe('crosshair', (info) => renderCandle(info ?? selected, info ? 'hover' : 'selected')),
-    chart.subscribe('select', (info) => {
-      selected = info;
-      renderCandle(info, 'selected');
+    chart.subscribe('record', (r) => recorder.record(r)),
+    chart.subscribe('quality', (q) => {
+      recorder.quality(q);
+      notify();
     }),
-    chart.subscribe('quality', renderQuality),
+    chart.subscribe('data', notify),
   ];
 
   symbolSelect.addEventListener('change', () => {
@@ -234,18 +206,43 @@ export function createLiveView(): LiveView {
     chart.setChartType(b.dataset.type as ChartType);
     for (const x of typeSeg.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
   });
+  resetBtn.addEventListener('click', () => chart.resetView());
 
   const ticker = setInterval(renderStatus, 1000);
   load();
-  renderQuality();
 
   return {
     root,
     chart,
     feed,
+    live,
+    recorder,
+    slots: { panel, timeline },
+    meta: () => meta,
+    interval: () => interval,
+    dataVersion: () => version,
+    volatility(window) {
+      const hit = volCache.get(window);
+      if (hit && hit.version === version) return hit.analysis;
+      const analysis = analyzeVolatility(chart.getAllCandles(), { window, longWindow: Math.max(window * 5, 100) });
+      volCache.set(window, { version, analysis });
+      return analysis;
+    },
+    onChange(handler) {
+      listeners.add(handler);
+      return () => listeners.delete(handler);
+    },
+    setAutopsyHandler(handler) {
+      autopsyHandler = handler;
+    },
+    openAutopsy(time) {
+      autopsyHandler?.(time);
+    },
     destroy() {
       clearInterval(ticker);
+      cancelAnimationFrame(notifyFrame);
       for (const off of offs) off();
+      listeners.clear();
       feed.destroy();
       live.destroy();
       chart.destroy();

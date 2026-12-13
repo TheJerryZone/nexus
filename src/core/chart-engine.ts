@@ -42,6 +42,7 @@ export interface CandleInfo {
 export type DataChangeReason = 'series' | 'history' | 'event' | 'reconcile' | 'interval' | 'replay';
 
 export interface EngineEvents {
+  reset: { readonly meta: SymbolMeta | null; readonly interval: Interval };
   crosshair: CandleInfo | null;
   select: CandleInfo | null;
   data: { readonly reason: DataChangeReason; readonly count: number };
@@ -213,6 +214,7 @@ export class ChartEngine {
     this.state.overlays = EMPTY_OVERLAYS;
     this.hoverIndex = -1;
     this.processor.reset(interval);
+    this.subs.emit('reset', { meta: this.state.meta, interval });
     this.viewport.reset();
     this.qualityLog.length = 0;
     if (candles.length) this.ingestBars(candles, options.source ?? meta.source, options.asOf, false);
@@ -265,6 +267,7 @@ export class ChartEngine {
     this.state.replayCursor = null;
     this.hoverIndex = -1;
     this.processor.reset(interval);
+    this.subs.emit('reset', { meta: this.state.meta, interval });
     this.viewport.reset();
     this.afterData('interval', true);
     this.emitState();
@@ -593,7 +596,7 @@ export class ChartEngine {
 
     const replayX = this.state.replayCursor !== null && count > 0 ? time.indexToX(count - 1) + half : null;
     const meta = this.state.meta;
-    const badge = this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
+    const badge = this.state.replayCursor !== null ? { label: 'REPLAY', color: '#c084fc' } : this.badgeOverride ?? (meta ? SOURCE_BADGES[meta.source] : null);
 
     return {
       width: layout.width,

@@ -110,6 +110,7 @@ export class EventProcessor {
   reset(interval: Interval = this.options.interval): void {
     this.options = { ...this.options, interval };
     this.aggregator.setInterval(interval);
+    this.seq = 0;
     this.latestBucket = Number.NEGATIVE_INFINITY;
     this.seen.clear();
     this.seenRing.length = 0;
