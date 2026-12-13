@@ -97,6 +97,7 @@ export const DEFAULT_CONFIG: ChartConfig = {
   theme: DEFAULT_THEME,
   priceAxisWidth: 76,
   timeAxisHeight: 28,
+  headerHeight: 46,
   volumeRatio: 0.2,
   studyRatio: 0.26,
   initialBarSpacing: 9,

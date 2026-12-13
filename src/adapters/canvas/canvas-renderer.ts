@@ -101,7 +101,7 @@ export class CanvasRenderer {
     ctx.textBaseline = 'top';
     for (const r of f.regions) {
       ctx.fillStyle = r.color;
-      ctx.fillRect(r.x1, f.main.top, r.x2 - r.x1, f.timeAxisTop);
+      ctx.fillRect(r.x1, f.main.top, r.x2 - r.x1, f.timeAxisTop - f.main.top);
       if (r.label && r.x2 - r.x1 > 40) {
         ctx.fillStyle = f.theme.textMuted;
         ctx.fillText(r.label, r.x1 + 4, f.main.top + f.main.height - 14);

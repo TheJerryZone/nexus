@@ -155,6 +155,7 @@ export interface ChartConfig {
   readonly theme: ChartTheme;
   readonly priceAxisWidth: number;
   readonly timeAxisHeight: number;
+  readonly headerHeight: number;
   readonly volumeRatio: number;
   readonly studyRatio: number;
   readonly initialBarSpacing: number;
