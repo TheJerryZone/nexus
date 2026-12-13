@@ -6,7 +6,7 @@ import { investigate } from './handoff.ts';
 import { candleDiff, chip, definitionList, OUTCOME_COLOR } from './widgets.ts';
 import type { Workspace } from './workspace.ts';
 
-const VERDICT_COLOR = { clean: '#1a2fd6', corrected: '#a87400', disputed: '#e0401c' } as const;
+const VERDICT_COLOR = { clean: '#1a2fd6', corrected: '#7d5600', disputed: '#e0401c' } as const;
 
 export interface AutopsyDrawer {
   open(time: number): void;
@@ -103,7 +103,15 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !drawer.hidden) close();
+    if (drawer.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key !== 'Tab') return;
+    const items = [...drawer.querySelectorAll<HTMLElement>('button:not([disabled])')];
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (document.activeElement === edge || !drawer.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+    }
   };
   const close = () => {
     drawer.hidden = true;

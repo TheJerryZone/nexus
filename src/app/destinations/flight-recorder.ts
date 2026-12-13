@@ -406,7 +406,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
           const d = arrivalDelay(r);
           if (d !== null && d > 0) {
             const bh = Math.max(1, (Math.log10(d + 1) / logMax) * (delayH - 2));
-            ctx.fillStyle = d >= 5000 ? '#c2570c' : d >= 1000 ? '#a87400' : '#1a2fd6';
+            ctx.fillStyle = d >= 5000 ? '#c2570c' : d >= 1000 ? '#7d5600' : '#1a2fd6';
             ctx.fillRect(x, delayTop + delayH - bh, 1, bh);
           }
         }
@@ -421,7 +421,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         ctx.lineTo(x, hh);
         ctx.stroke();
       }
-      ctx.fillStyle = '#8a8470';
+      ctx.fillStyle = '#676250';
       ctx.fillText(`max ${formatDuration(maxDelay)}`, w - 60, delayTop + 6);
       setText(axisFirst, `#${s0} · ${new Date(log[0].processedAt).toLocaleTimeString()}${inf?.dropped ? ` · ${inf.dropped.toLocaleString()} older discarded` : ''}`);
       setText(axisLast, `#${s1} · ${new Date(log[log.length - 1].processedAt).toLocaleTimeString()}`);
@@ -513,7 +513,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       recon.setSeries({ ...meta, session: inf?.context?.session ?? meta.session }, iv, rebuilt.candles);
       recon.setBadge(
         rebuilt.status === 'complete'
-          ? { label: `${synthetic ? 'SYNTHETIC · ' : ''}RECONSTRUCTED #${seq}`, color: synthetic ? SYNTH_COLOR : '#a87400' }
+          ? { label: `${synthetic ? 'SYNTHETIC · ' : ''}RECONSTRUCTED #${seq}`, color: synthetic ? SYNTH_COLOR : '#7d5600' }
           : { label: `${synthetic ? 'SYNTHETIC · ' : ''}PARTIAL #${seq} · INCOMPLETE HISTORY`, color: '#e0401c' },
       );
       reconHost.setAttribute('aria-label', rebuilt.status === 'complete' ? `Reconstructed chart after record ${seq}` : `Partial reconstructed chart after record ${seq}; older records were discarded`);
@@ -527,7 +527,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         recon.setVisibleRange(state[Math.max(0, i - 60)].time, state[Math.min(state.length - 1, i + 20)].time);
         if (t !== null && state.some((c) => c.time === t)) {
           recon.select(t);
-          recon.setOverlays({ markers: [{ time: t, color: r ? OUTCOME_COLOR[r.outcome] : '#a87400', position: 'above' }] });
+          recon.setOverlays({ markers: [{ time: t, color: r ? OUTCOME_COLOR[r.outcome] : '#7d5600', position: 'above' }] });
         } else recon.setOverlays({ markers: [] });
       }
     };
@@ -773,6 +773,13 @@ export const flightRecorderDestination: WorkspaceDestination = {
         range = 'candle';
       } else if (req.from !== undefined || req.to !== undefined) {
         range = 'custom';
+        for (const o of OUTCOMES) active.add(o);
+        kind = 'all';
+        status = 'all';
+        minDelay = 0;
+        kindSel.value = 'all';
+        statusSel.value = 'all';
+        delaySel.value = '0';
         customFrom = req.from ?? null;
         customTo = req.to ?? null;
         const toLocal = (t: number | null) => (t === null ? '' : new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 19));
@@ -792,7 +799,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       } else if (src && range === 'custom') {
         const last = matching[matching.length - 1];
         if (last) view(last.seq, { selectMain: false });
-        setText(searchNote, `${matching.length} retained event${matching.length === 1 ? '' : 's'} in the selected market-time range.`);
+        setText(searchNote, 'Showing every retained event in the selected market-time range, including unchanged ones.');
       }
     };
 

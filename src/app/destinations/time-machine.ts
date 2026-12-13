@@ -14,7 +14,7 @@ const ICONS = {
   pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
   stop: 'M6 6h12v12H6z',
 };
-const PERIOD_COLORS = ['#1a2fd6', '#a0237a', '#a87400', '#0f7d76'];
+const PERIOD_COLORS = ['#1a2fd6', '#a0237a', '#7d5600', '#0f7d76'];
 const PERIOD_FILL = ['rgba(26, 47, 214, 0.1)', 'rgba(160, 35, 122, 0.1)', 'rgba(168, 116, 0, 0.1)', 'rgba(15, 125, 118, 0.1)'];
 const MAX_PERIODS = 4;
 const TABS = [

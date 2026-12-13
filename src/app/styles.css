@@ -116,7 +116,7 @@ button, select { font: inherit; color: inherit; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--chip); background: color-mix(in srgb, var(--chip) 14%, transparent); border: 1px solid color-mix(in srgb, var(--chip) 30%, transparent); white-space: nowrap; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
 .chip-btn { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 0; }
-.chip-btn[aria-pressed='false'] { opacity: 0.38; }
+.chip-btn[aria-pressed='false'] .chip { background: none; text-decoration: line-through; }
 .muted { color: var(--muted); font-size: 12px; }
 .vol-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .vol-big { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
@@ -719,5 +719,5 @@ button.tab-link { border: 0; background: none; font-family: inherit; cursor: poi
 .brief-part p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; }
 .brief-part .btn { margin-top: 6px; }
 .brief-part-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 13px; }
-.brief-num { color: var(--down); font-size: 11px; }
+.brief-num { color: var(--text); font-size: 11px; }
 @media (max-width: 860px) { .explain-btn { order: -1; margin-left: 0; } }

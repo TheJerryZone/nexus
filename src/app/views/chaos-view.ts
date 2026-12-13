@@ -22,7 +22,7 @@ import { h, setText } from '../dom.ts';
 import { chip, OUTCOME_COLOR } from '../widgets.ts';
 import { requestEngineMode } from './engine-room.ts';
 
-const TAG_COLOR: Record<string, string> = { live: '#857f6b', duplicate: '#6b6654', reordered: '#a87400', delayed: '#c2570c', burst: '#a0237a', overlap: '#b44a92' };
+const TAG_COLOR: Record<string, string> = { live: '#857f6b', duplicate: '#6b6654', reordered: '#7d5600', delayed: '#c2570c', burst: '#a0237a', overlap: '#b44a92' };
 const LANES: readonly { readonly kind: EntryKind; readonly label: string; readonly color: string }[] = [
   { kind: 'normal', label: 'Normal', color: '#b0a991' },
   { kind: 'injected', label: 'Injected', color: '#a0237a' },
@@ -49,7 +49,7 @@ const COUNTER_LABEL: Partial<Record<keyof ProcessorCounters, string>> = {
   updated: 'Candle updates',
   gaps: 'Gaps',
 };
-const RECOVERY_COLOR = { pending: '#a87400', recovered: '#2c8a3e', unrecovered: '#e0401c', failed: '#e0401c' } as const;
+const RECOVERY_COLOR = { pending: '#7d5600', recovered: '#2c8a3e', unrecovered: '#e0401c', failed: '#e0401c' } as const;
 const LANE_H = 15;
 const AXIS_H = 18;
 const LABEL_W = 72;
@@ -492,7 +492,7 @@ export function createChaosView(): ChaosView {
     }
     const info = scenarioInfo(run.scenario);
     investigatePanel.replaceChildren(
-      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), run.stopped ? h('span', { class: 'run-tag', text: 'stopped early' }) : '', h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#a87400' : RECOVERY_COLOR[run.recovery])),
+      h('header', { class: 'run-head' }, h('div', {}, h('strong', { text: `#${run.id} ${run.label}` }), run.stopped ? h('span', { class: 'run-tag', text: 'stopped early' }) : '', h('span', { class: 'run-meta mono', text: `seed ${run.seed} · experiment ${run.experiment} · started ${clockText(run.startedAt)}` })), chip(run.phase === 'running' ? 'running' : run.recovery, run.phase === 'running' ? '#7d5600' : RECOVERY_COLOR[run.recovery])),
       h('p', { class: 'run-config mono', text: configText(run) }),
       h('p', { class: 'run-expect', text: `Expected: ${info.expectation(run.config, theLab.interval.ms)}` }),
       statusBox(run),
@@ -538,7 +538,7 @@ export function createChaosView(): ChaosView {
           return h(
             'li',
             { class: `cmp-card row-btn ${r.id === selectedRun()?.id ? 'selected' : ''}`, tabindex: '0', role: 'button', 'data-run': String(r.id), 'aria-label': `Investigate run ${r.id}, ${r.label}` },
-            h('div', { class: 'cmp-head' }, h('strong', { text: `#${r.id} ${r.label}` }), r.stopped ? h('span', { class: 'run-tag', text: 'stopped' }) : '', chip(outcome, r.error ? '#e0401c' : r.phase === 'running' ? '#a87400' : RECOVERY_COLOR[r.recovery])),
+            h('div', { class: 'cmp-head' }, h('strong', { text: `#${r.id} ${r.label}` }), r.stopped ? h('span', { class: 'run-tag', text: 'stopped' }) : '', chip(outcome, r.error ? '#e0401c' : r.phase === 'running' ? '#7d5600' : RECOVERY_COLOR[r.recovery])),
             h('p', { class: 'cmp-cfg mono', text: r.error ? r.error : `${configText(r)} · seed ${r.seed}` }),
             m
               ? h(
@@ -635,7 +635,7 @@ export function createChaosView(): ChaosView {
       ctx.fillRect(ex, 0, 1, LANES.length * LANE_H);
     }
     const axisY = LANES.length * LANE_H;
-    ctx.fillStyle = '#8a8470';
+    ctx.fillStyle = '#676250';
     ctx.fillRect(LABEL_W, axisY, plotW, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';

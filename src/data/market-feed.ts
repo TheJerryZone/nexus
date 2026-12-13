@@ -397,8 +397,8 @@ const BADGES: Partial<Record<FeedPhase, { label: string; color: string }>> = {
   live: { label: 'LIVE', color: '#1a2fd6' },
   polling: { label: 'DELAYED', color: '#6b6654' },
   connecting: { label: 'HISTORICAL', color: '#6b6654' },
-  reconnecting: { label: 'RECONNECTING', color: '#a87400' },
-  'rate-limited': { label: 'RATE LIMITED', color: '#a87400' },
+  reconnecting: { label: 'RECONNECTING', color: '#7d5600' },
+  'rate-limited': { label: 'RATE LIMITED', color: '#7d5600' },
   unconfigured: { label: 'HISTORICAL', color: '#6b6654' },
   error: { label: 'ERROR', color: '#e0401c' },
 };

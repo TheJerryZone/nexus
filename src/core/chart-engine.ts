@@ -88,7 +88,7 @@ export const DEFAULT_THEME: ChartTheme = {
   crosshairLabelText: '#ebe6d9',
   selection: 'rgba(26, 47, 214, 0.12)',
   accent: '#1a2fd6',
-  alert: '#a87400',
+  alert: '#7d5600',
   fontFamily: "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
@@ -112,7 +112,7 @@ export const DEFAULT_CONFIG: ChartConfig = {
 const SOURCE_BADGES: Record<DataSource, { label: string; color: string }> = {
   live: { label: 'LIVE', color: '#1a2fd6' },
   historical: { label: 'HISTORICAL', color: '#6b6654' },
-  synthetic: { label: 'SYNTHETIC DATA', color: '#a87400' },
+  synthetic: { label: 'SYNTHETIC DATA', color: '#7d5600' },
   chaos: { label: 'CHAOS SIMULATION', color: '#c2570c' },
 };
 
