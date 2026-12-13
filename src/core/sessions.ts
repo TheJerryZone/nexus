@@ -3,7 +3,6 @@ import type { MarketSession } from './types.ts';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const MAX_SCAN = 5000;
 
 function dayStart(t: number): number {
   return Math.floor(t / DAY) * DAY;
@@ -36,21 +35,22 @@ export function usEquitySessionBucket(time: number, intervalMs: number): number 
   return corrected === offset ? start : local - corrected;
 }
 
+function usEquityOpenBetween(from: number, to: number): boolean {
+  for (let day = dayStart(from); day < to; day += DAY) {
+    const d = weekday(day);
+    if (d === 0 || d === 6) continue;
+    const offset = newYorkOffset(day + 12 * HOUR);
+    if (from < day + US_EQUITY_CLOSE - offset && to > day + US_EQUITY_OPEN - offset) return true;
+  }
+  return false;
+}
+
 function overlapsUsEquity(t: number, ms: number): boolean {
   if (ms >= DAY) {
     const d = weekday(t);
     return ms > DAY || (d !== 0 && d !== 6);
   }
-  const end = t + ms;
-  for (let day = dayStart(t); day < end; day += DAY) {
-    const d = weekday(day);
-    if (d === 0 || d === 6) continue;
-    const offset = newYorkOffset(day + 12 * HOUR);
-    const open = day + US_EQUITY_OPEN - offset;
-    const close = day + US_EQUITY_CLOSE - offset;
-    if (t < close && end > open) return true;
-  }
-  return false;
+  return usEquityOpenBetween(t, t + ms);
 }
 
 function overlapsForex(t: number, ms: number): boolean {
@@ -76,11 +76,8 @@ export function isInSession(session: MarketSession, time: number, intervalMs: nu
   return true;
 }
 
-export function isScheduledClosure(session: MarketSession, from: number, to: number, intervalMs: number): boolean {
-  if (session === 'continuous') return false;
-  let scanned = 0;
-  for (let t = from; t < to && scanned < MAX_SCAN; t += intervalMs, scanned++) {
-    if (isInSession(session, t, intervalMs)) return false;
-  }
-  return true;
+export function isScheduledClosure(session: MarketSession, from: number, to: number, _intervalMs?: number): boolean {
+  if (session === 'continuous' || to <= from) return false;
+  if (session === 'us-equity') return !usEquityOpenBetween(from, to);
+  return !overlapsForex(from, to - from);
 }

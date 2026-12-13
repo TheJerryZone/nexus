@@ -48,3 +48,11 @@ export function precisionFor(price: number): number {
   if (price >= 1) return 4;
   return 5;
 }
+
+export function ordinal(n: number): string {
+  const v = Math.round(n);
+  const mod100 = Math.abs(v) % 100;
+  const mod10 = Math.abs(v) % 10;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th';
+  return `${v}${suffix}`;
+}

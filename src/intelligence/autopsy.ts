@@ -1,4 +1,5 @@
 import { formatDuration } from './format.ts';
+import { ordinal } from '../core/index.ts';
 import type { Candle, CandleMeta, DataQualityEvent, Interval, ProcessingOutcome, ProcessingRecord } from '../core/index.ts';
 import type { VolatilityAnalysis, VolPoint } from './volatility.ts';
 
@@ -81,7 +82,7 @@ export function buildAutopsy(
   if (lateUpdates.length) narrative.push(`${lateUpdates.length} late or out-of-order update${lateUpdates.length === 1 ? '' : 's'} were merged without breaking the close.`);
   if (rejected) narrative.push(`${rejected} event${rejected === 1 ? ' was' : 's were'} rejected as duplicate or invalid.`);
   if (maxDelay !== null && maxDelay > 1000) narrative.push(`The slowest trade arrived ${formatDuration(maxDelay)} after it happened.`);
-  if (volatility) narrative.push(`Volatility at this candle was in the ${Math.round(volatility.percentile)}th percentile (${volatility.regime}).`);
+  if (volatility) narrative.push(`Volatility at this candle was in the ${ordinal(volatility.percentile)} percentile (${volatility.regime}).`);
   if (end > now) narrative.push('This candle is still forming; its values can change.');
 
   return {

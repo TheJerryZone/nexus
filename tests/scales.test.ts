@@ -108,6 +108,10 @@ describe('data structures', () => {
     expect(isScheduledClosure('us-equity', Date.UTC(2026, 11, 10, 21, 30), Date.UTC(2026, 11, 11, 14, 30), h1.ms)).toBe(true);
     expect(isScheduledClosure('us-equity', Date.UTC(2026, 6, 7, 20, 30), Date.UTC(2026, 6, 8, 13, 30), h1.ms)).toBe(true);
     expect(isScheduledClosure('us-equity', Date.UTC(2026, 11, 10, 15, 30), Date.UTC(2026, 11, 10, 17, 30), h1.ms)).toBe(false);
+    expect(isScheduledClosure('us-equity', Date.UTC(2026, 9, 30, 21, 30), Date.UTC(2026, 10, 2, 14, 30), h4.ms)).toBe(true);
+    expect(isScheduledClosure('us-equity', Date.UTC(2026, 2, 6, 22, 30), Date.UTC(2026, 2, 9, 13, 30), h4.ms)).toBe(true);
+    expect(isScheduledClosure('us-equity', Date.UTC(2026, 2, 6, 22, 30), Date.UTC(2026, 2, 9, 17, 30), h4.ms)).toBe(false);
+    expect(isScheduledClosure('us-equity', Date.UTC(2026, 11, 12), Date.UTC(2026, 11, 14), intervalById('1day').ms)).toBe(true);
   });
 
   it('aligns buckets including weeks to Monday', () => {

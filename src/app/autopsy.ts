@@ -1,4 +1,4 @@
-import { formatDateTime, formatPercent, formatPrice, formatVolume } from '../core/index.ts';
+import { formatDateTime, formatPercent, formatPrice, formatVolume, ordinal } from '../core/index.ts';
 import { buildAutopsy } from '../intelligence/autopsy.ts';
 import { formatDuration } from '../intelligence/format.ts';
 import { h } from './dom.ts';
@@ -91,7 +91,7 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
       a.volatility
         ? definitionList([
             ['σ20 at candle', `${a.volatility.value.toFixed(3)}%`],
-            ['Percentile', `${Math.round(a.volatility.percentile)}th`],
+            ['Percentile', ordinal(a.volatility.percentile)],
             ['Regime', a.volatility.regime],
           ])
         : h('p', { class: 'inspect-note', text: 'Not enough prior candles to measure volatility.' }),

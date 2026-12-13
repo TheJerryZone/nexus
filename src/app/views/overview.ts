@@ -1,4 +1,4 @@
-import { formatPercent, formatPrice } from '../../core/index.ts';
+import { formatPercent, formatPrice, ordinal } from '../../core/index.ts';
 import { h, relativeTime, setText } from '../dom.ts';
 import { staggerIn } from '../motion.ts';
 import { drawSpark } from '../spark.ts';
@@ -88,7 +88,7 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     const parts: string[] = [];
     if (q) parts.push(`${meta.symbol} is at ${formatPrice(q.price, meta.precision)}${pct !== null ? `, ${formatPercent(pct)} on the day` : ''}.`);
     else parts.push(`${meta.symbol}: ${s.detail}`);
-    if (a.current) parts.push(`Volatility is ${a.current.regime === 'normal' ? 'in its normal band' : a.current.regime === 'expansion' ? 'expanding' : 'contracting'} (${Math.round(a.current.percentile)}th percentile).`);
+    if (a.current) parts.push(`Volatility is ${a.current.regime === 'normal' ? 'in its normal band' : a.current.regime === 'expansion' ? 'expanding' : 'contracting'} (${ordinal(a.current.percentile)} percentile).`);
     parts.push(`The engine has processed ${c.received.toLocaleString()} events: ${c.duplicates} duplicates rejected, ${c.late + c.outOfOrder} late or out-of-order merged, ${c.reconciled + c.revisions} corrections applied.`);
     setText(summary, parts.join(' '));
 
