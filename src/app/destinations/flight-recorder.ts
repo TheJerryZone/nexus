@@ -1,4 +1,5 @@
 import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
+import { findSymbol } from '../../data/catalog.ts';
 import { DEFAULT_THEME, formatDateTime, formatPrice, formatVolume, type Candle, type Interval, type ProcessingOutcome, type ProcessingRecord, type SymbolMeta } from '../../core/index.ts';
 import { arrivalDelay, OUTCOME_CATEGORY, OUTCOMES, recordStatus, type CandleConstruction, type FlightRecorder, type RecordCategory, type RecorderFilter, type RecordStatus, type SessionInfo } from '../../intelligence/flight-recorder.ts';
 import { formatDuration } from '../../intelligence/format.ts';
@@ -100,6 +101,13 @@ export const flightRecorderDestination: WorkspaceDestination = {
     const info = (src: Source): SessionInfo | null => src.recorder.session(sid(src));
     const isLive = (src: Source) => sid(src) === src.recorder.activeSessionId;
     const intervalOf = (src: Source) => info(src)?.context?.interval ?? src.interval();
+    const metaOf = (src: Source): SymbolMeta => {
+      const m = src.meta();
+      const ctx = info(src)?.context;
+      if (!ctx) return m;
+      if (ctx.symbol === m.symbol) return { ...m, session: ctx.session };
+      return { ...(findSymbol(ctx.symbol) ?? { ...m, name: ctx.symbol }), symbol: ctx.symbol, session: ctx.session };
+    };
 
     const streamSeg = h(
       'div',
@@ -188,9 +196,9 @@ export const flightRecorderDestination: WorkspaceDestination = {
       if (range === 'last-5m') return { ...base, processedFrom: last - 5 * 60_000 };
       if (range === 'last-1h') return { ...base, processedFrom: last - 3_600_000 };
       if (range === 'custom') return { ...base, eventFrom: customFrom ?? undefined, eventTo: customTo ?? undefined };
-      if (range === 'visible' && isLive(src)) {
-        const vis = src.chart.getCandles();
-        if (vis.length) return { ...base, candleFrom: vis[0].time, candleTo: vis[vis.length - 1].time };
+      if (range === 'visible') {
+        const vis = isLive(src) ? src.chart.getState().visibleRange : null;
+        return vis ? { ...base, candleFrom: vis.from, candleTo: vis.to } : { ...base, candleTime: Number.NaN };
       }
       return base;
     };
@@ -273,9 +281,9 @@ export const flightRecorderDestination: WorkspaceDestination = {
       const inf = info(src);
       setText(summary, `${matching.length.toLocaleString()} of ${(inf?.retained ?? 0).toLocaleString()} retained match · showing newest ${shown.length}`);
       const iv = intervalOf(src);
-      const p = src.meta().precision;
+      const p = metaOf(src).precision;
       if (!shown.length) {
-        list.replaceChildren(h('li', { class: 'empty', text: range === 'candle' && candleFilter === null ? 'Select a candle on the chart to filter by it.' : 'No retained events match these filters.' }));
+        list.replaceChildren(h('li', { class: 'empty', text: range === 'candle' && candleFilter === null ? 'Select a candle on the chart to filter by it.' : range === 'visible' && !isLive(src) ? 'The chart shows the current history; select it to filter by the visible range.' : 'No retained events match these filters.' }));
         return;
       }
       list.replaceChildren(
@@ -401,7 +409,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         return;
       }
       const iv = intervalOf(src);
-      const p = src.meta().precision;
+      const p = metaOf(src).precision;
       const prev = isLive(src) ? src.chart.getCandleInfo(time)?.previous?.time : undefined;
       const c: CandleConstruction = src.recorder.construction(time, { sessionId: sid(src), uptoSeq: upto, precision: p, intervalMs: iv.ms, previousTime: prev });
       const k = c.candle;
@@ -459,7 +467,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       }
       const rebuilt = src.recorder.reconstruction(seq, sid(src));
       const inf = info(src);
-      const meta = src.stream === 'market' && inf?.context && inf.context.symbol !== src.meta().symbol ? { ...src.meta(), symbol: inf.context.symbol, name: inf.context.symbol } : src.meta();
+      const meta = metaOf(src);
       const iv = intervalOf(src);
       const synthetic = src.stream === 'synthetic';
       reconEmpty.hidden = rebuilt.candles.length > 0;
@@ -498,7 +506,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       }
       const e = r.event;
       const iv = intervalOf(src);
-      const p = src.meta().precision;
+      const p = metaOf(src).precision;
       const inf = info(src);
       const synthetic = src.stream === 'synthetic';
       const delay = arrivalDelay(r);
@@ -907,6 +915,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
           }
         }, 300);
     };
+    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
     let syntheticOff: (() => void) | null = null;
     const watchSynthetic = () => {
       const s = syntheticForensics();
@@ -924,6 +933,13 @@ export const flightRecorderDestination: WorkspaceDestination = {
         if (range === 'candle') render(true);
         if (inf && (viewSeq === null || market.recorder.bySeq(viewSeq, viewSession ?? undefined)?.candleTime !== inf.candle.time)) renderConstruction(market, inf.candle.time);
       }),
+      ws.chart.subscribe('viewport', () => {
+        if (range !== 'visible' || stream !== 'market' || viewportTimer) return;
+        viewportTimer = setTimeout(() => {
+          viewportTimer = null;
+          render(true);
+        }, 150);
+      }),
       ws.chart.subscribe('reset', () => {
         if (stream !== 'market' || sessionId !== null) return;
         candleFilter = null;
@@ -940,6 +956,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
         syntheticOff?.();
         if (timer) clearTimeout(timer);
         if (searchTimer) clearTimeout(searchTimer);
+        if (viewportTimer) clearTimeout(viewportTimer);
         ro.disconnect();
         recon.destroy();
         ws.chart.setOverlays({ markers: [] });
