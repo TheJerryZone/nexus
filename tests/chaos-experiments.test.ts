@@ -130,6 +130,24 @@ describe('Chaos Lab experiments', () => {
     expect(lab.available('burst')).toMatch(/still running/);
   });
 
+  it('only admits a manual reconnect for a plain disconnect, never inside a combined run', () => {
+    const { lab, ticks } = setup();
+    ticks(10);
+    const combo = lab.run('delayed-reconnect');
+    for (let i = 0; i < 400 && lab.link !== 'disconnected'; i++) ticks(1);
+    expect(lab.link).toBe('disconnected');
+    expect(combo.phase).toBe('running');
+    expect(lab.available('reconnect')).toMatch(/still running/);
+    expect(lab.run('reconnect').phase).toBe('failed');
+    lab.stopRun();
+    ticks(5);
+    const plain = lab.run('disconnect');
+    for (let i = 0; i < 50 && lab.link !== 'disconnected'; i++) ticks(1);
+    expect(lab.link).toBe('disconnected');
+    expect(plain.phase).toBe('running');
+    expect(lab.available('reconnect')).toBeNull();
+  });
+
   it('stops a running experiment and recovers immediately', () => {
     const { lab, ticks, settle } = setup();
     ticks(20);

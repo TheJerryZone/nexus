@@ -560,7 +560,11 @@ export class ChaosLab {
   }
 
   available(scenario: ChaosScenario): string | null {
-    if (scenario === 'reconnect') return this.linkState === 'disconnected' ? null : 'The link is already connected.';
+    if (scenario === 'reconnect') {
+      if (this.linkState !== 'disconnected') return 'The link is already connected.';
+      for (const r of this.active.keys()) if (r.phase === 'running' && r.scenario !== 'disconnect') return `#${r.id} ${r.label} is still running. Stop it or wait for it to settle.`;
+      return null;
+    }
     if (this.linkState !== 'connected') return 'Reconnect first.';
     for (const r of this.active.keys()) if (r.phase === 'running') return `#${r.id} ${r.label} is still running. Stop it or wait for it to settle.`;
     if (scenario === 'out-of-order' && this.holdUntil > this.simNow) return 'Already reordering.';
