@@ -4,7 +4,7 @@ import { barEvent } from './data-normalizer.ts';
 import { EventProcessor, type ProcessorCounters } from './event-processor.ts';
 import { formatDateTime, formatPercent, formatPrice, formatVolume } from './format.ts';
 import { intervalById } from './intervals.ts';
-import type { AxisLabel, CandleGeometry, OverlayFrame, SceneFrame, StudyGeometry } from './render-frame.ts';
+import type { AxisLabel, CandleGeometry, LineGeometry, OverlayFrame, SceneFrame, StudyGeometry } from './render-frame.ts';
 import { SeriesStore } from './series-store.ts';
 import { isScheduledClosure } from './sessions.ts';
 import { SubscriptionManager } from './subscription-manager.ts';
@@ -18,6 +18,8 @@ import type {
   DataQualityEvent,
   DataSource,
   Interval,
+  LinePoint,
+  LineSeries,
   MarketEvent,
   Overlays,
   ProcessingRecord,
@@ -114,6 +116,29 @@ const SOURCE_BADGES: Record<DataSource, { label: string; color: string }> = {
 };
 
 const QUALITY_LOG_SIZE = 500;
+
+function pointLowerBound(points: readonly LinePoint[], time: number): number {
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (points[mid].time < time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function sortedLine(line: LineSeries): LineSeries {
+  for (let i = 1; i < line.points.length; i++) {
+    if (line.points[i].time < line.points[i - 1].time) return { ...line, points: [...line.points].sort((a, b) => a.time - b.time) };
+  }
+  return line;
+}
+
+interface ViewAnchor {
+  readonly time: number;
+  readonly offset: number;
+}
 
 export class ChartEngine {
   readonly store = new SeriesStore();
@@ -225,8 +250,9 @@ export class ChartEngine {
   loadHistory(candles: readonly Candle[], options: HistoryOptions = {}): ProcessingRecord[] {
     if (!this.state.meta) return [];
     const reconcile = options.reconcile ?? this.store.length > 0;
+    const anchor = this.captureAnchor();
     const records = this.ingestBars(candles, options.source ?? 'historical', options.asOf, reconcile);
-    this.afterData(reconcile ? 'reconcile' : 'history', this.viewport.time.isFollowing());
+    this.afterData(reconcile ? 'reconcile' : 'history', this.viewport.time.isFollowing(), anchor);
     return records;
   }
 
@@ -249,6 +275,7 @@ export class ChartEngine {
     const meta = this.state.meta;
     if (!meta || this.destroyed) return [];
     const follow = this.viewport.time.isFollowing();
+    const anchor = this.captureAnchor();
     const out: ProcessingRecord[] = [];
     for (const event of events) {
       if (event.symbol !== meta.symbol || !this.acceptsSource(event.source)) {
@@ -257,7 +284,7 @@ export class ChartEngine {
       }
       out.push(this.processor.process(event));
     }
-    if (out.length) this.afterData('event', follow);
+    if (out.length) this.afterData('event', follow, anchor);
     return out;
   }
 
@@ -309,7 +336,8 @@ export class ChartEngine {
   }
 
   setOverlays(overlays: Partial<Overlays>): void {
-    this.state.overlays = { ...this.state.overlays, ...overlays };
+    const lines = overlays.lines ? overlays.lines.map(sortedLine) : this.state.overlays.lines;
+    this.state.overlays = { ...this.state.overlays, ...overlays, lines };
     this.invalidate(true);
   }
 
@@ -387,6 +415,26 @@ export class ChartEngine {
     this.invalidate(true);
   }
 
+  scrollToRealtime(): void {
+    this.viewport.time.scrollToRealtime(this.config.rightOffset);
+    this.invalidate(true);
+  }
+
+  private captureAnchor(): ViewAnchor | null {
+    const time = this.viewport.time;
+    const count = this.displayCount();
+    if (count === 0 || time.width === 0 || time.isFollowing()) return null;
+    const right = time.rightEdgeIndex();
+    const index = Math.min(count - 1, Math.max(0, Math.floor(right)));
+    const candle = this.store.at(index);
+    return candle ? { time: candle.time, offset: right - index } : null;
+  }
+
+  private restoreAnchor(anchor: ViewAnchor): void {
+    const index = this.store.indexOf(anchor.time);
+    if (index >= 0 && index < this.displayCount()) this.viewport.time.anchorRight(index + anchor.offset);
+  }
+
   selectAt(x: number): CandleInfo | null {
     if (this.displayCount() === 0 || x < 0 || x > this.viewport.layout.plotWidth) return null;
     return this.select(this.store.at(this.mapper.indexAt(x))?.time ?? null);
@@ -442,7 +490,7 @@ export class ChartEngine {
     return cursor === null ? this.store.length : this.store.lowerBound(cursor + 1);
   }
 
-  private afterData(reason: DataChangeReason, follow: boolean): void {
+  private afterData(reason: DataChangeReason, follow: boolean, anchor: ViewAnchor | null = null): void {
     this.stats.dataUpdates++;
     const volume = this.config.showVolume && this.detectVolume();
     if (volume !== this.hasVolume) {
@@ -450,6 +498,7 @@ export class ChartEngine {
       this.relayout();
     }
     this.viewport.time.setCount(this.displayCount(), follow);
+    if (anchor && !follow) this.restoreAnchor(anchor);
     if (this.state.selectedTime !== null && this.store.indexOf(this.state.selectedTime) >= this.displayCount()) {
       this.state.selectedTime = null;
       this.subs.emit('select', null);
@@ -529,6 +578,14 @@ export class ChartEngine {
         const v = compare.closes[k] * compareScale;
         lo = Math.min(lo, v);
         hi = Math.max(hi, v);
+      }
+    }
+    const linePoints = this.visibleLinePoints(range, count);
+    for (const pts of linePoints) {
+      for (const p of pts) {
+        if (p.index < from || p.index > (range?.to ?? -1)) continue;
+        lo = Math.min(lo, p.value);
+        hi = Math.max(hi, p.value);
       }
     }
     if (visible.length) price.fit(lo, hi);
@@ -623,12 +680,50 @@ export class ChartEngine {
       regions,
       markers,
       compare: compareLine,
+      lines: this.state.overlays.lines.map((line, i): LineGeometry => ({
+        points: linePoints[i].map((p) => [time.indexToX(p.index), price.priceToY(p.value)] as [number, number]),
+        color: line.color,
+        label: line.label,
+        width: line.width,
+        dash: line.dash,
+      })),
       study: this.buildStudy(visible, from),
       replayX,
       title: meta ? `${meta.symbol} · ${this.state.interval.label}` : '',
       badge,
       status: this.state.loading ?? (count === 0 ? this.state.emptyMessage : null),
     };
+  }
+
+  private timeToIndex(t: number, count: number): number | null {
+    const i = this.store.lowerBound(t);
+    if (i < count && this.store.at(i)!.time === t) return i;
+    if (i === 0 || i >= count) return null;
+    const a = this.store.at(i - 1)!.time;
+    const b = this.store.at(i)!.time;
+    return i - 1 + (t - a) / (b - a);
+  }
+
+  private visibleLinePoints(range: VisibleRange | null, count: number): { index: number; value: number }[][] {
+    const lines = this.state.overlays.lines;
+    if (!range || count === 0) return lines.map(() => []);
+    const fromTime = this.store.at(Math.max(0, range.from - 1))!.time;
+    const toTime = this.store.at(Math.min(count - 1, range.to + 1))!.time;
+    return lines.map((line) => {
+      const out: { index: number; value: number }[] = [];
+      for (let k = pointLowerBound(line.points, fromTime); k < line.points.length && line.points[k].time <= toTime; k++) {
+        const p = line.points[k];
+        if (!Number.isFinite(p.value)) continue;
+        const index = this.timeToIndex(p.time, count);
+        if (index !== null) out.push({ index, value: p.value });
+      }
+      return out;
+    });
+  }
+
+  private lineValueAt(line: LineSeries, time: number): number | null {
+    const k = pointLowerBound(line.points, time + 1) - 1;
+    return k >= 0 && Number.isFinite(line.points[k].value) ? line.points[k].value : null;
   }
 
   private buildStudy(visible: readonly Candle[], from: number): StudyGeometry | null {
@@ -709,6 +804,10 @@ export class ChartEngine {
             { label: 'C', value: formatPrice(c.close, precision), color },
             ...(prev ? [{ label: 'Δ', value: formatPercent(((c.close - prev.close) / prev.close) * 100), color }] : []),
             ...(this.hasVolume ? [{ label: 'V', value: formatVolume(c.volume) }] : []),
+            ...this.state.overlays.lines.flatMap((line) => {
+              const v = this.lineValueAt(line, c.time);
+              return v === null ? [] : [{ label: line.label, value: formatPrice(v, precision), color: line.color }];
+            }),
           ],
         }
       : null;

@@ -20,12 +20,13 @@ import {
   intervalById,
 } from '../../core/index.ts';
 import { CanvasRenderer } from './canvas-renderer.ts';
-import { InteractionController } from './interaction-controller.ts';
+import { InteractionController, type TouchPolicy } from './interaction-controller.ts';
 
 export interface ChartOptions extends Partial<ChartConfig> {
   readonly interval?: Interval;
   readonly ariaLabel?: string;
   readonly clock?: () => number;
+  readonly touchAction?: TouchPolicy;
 }
 
 export interface ChartSnapshot {
@@ -67,6 +68,7 @@ export interface NexusChart {
   setEmptyMessage(message: string): void;
   setBadge(badge: { label: string; color: string } | null): void;
   resetView(): void;
+  scrollToRealtime(): void;
   focus(): void;
   getCandles(): readonly Candle[];
   getAllCandles(): readonly Candle[];
@@ -95,7 +97,7 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
   let destroyed = false;
   const engine = new ChartEngine(options, null, options.interval ?? intervalById('1min'));
   const renderer = new CanvasRenderer(root);
-  const interactions = new InteractionController(root, engine);
+  const interactions = new InteractionController(root, engine, options.touchAction ?? 'none');
 
   const render = () => {
     frame = 0;
@@ -122,11 +124,17 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
   });
 
   let dpr = win.devicePixelRatio || 1;
+  let appliedSize = '';
   const applySize = () => {
     const width = explicitSize?.width ?? root.clientWidth;
     const height = explicitSize?.height ?? root.clientHeight;
+    const key = `${width}x${height}@${dpr}`;
+    if (key === appliedSize) return;
+    appliedSize = key;
     renderer.resize(width, height, dpr);
     engine.resize(width, height);
+    if (frame) win.cancelAnimationFrame(frame);
+    render();
   };
 
   let mediaQuery: MediaQueryList | null = null;
@@ -171,7 +179,8 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
     setEmptyMessage: (m) => guard(() => engine.setEmptyMessage(m), undefined),
     setBadge: (b) => guard(() => engine.setBadge(b), undefined),
     resetView: () => guard(() => engine.resetView(), undefined),
-    focus: () => root.focus({ preventScroll: true }),
+    scrollToRealtime: () => guard(() => engine.scrollToRealtime(), undefined),
+    focus: () => guard(() => root.focus({ preventScroll: true }), undefined),
     getCandles: () => engine.candles(),
     getAllCandles: () => engine.allCandles(),
     getCandleInfo: (time) => engine.candleInfo(time),

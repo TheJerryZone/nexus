@@ -184,10 +184,25 @@ export interface CompareSeries {
   readonly closes: readonly number[];
 }
 
+export interface LinePoint {
+  readonly time: number;
+  readonly value: number;
+}
+
+export interface LineSeries {
+  readonly id: string;
+  readonly label: string;
+  readonly color: string;
+  readonly points: readonly LinePoint[];
+  readonly width?: number;
+  readonly dash?: readonly number[];
+}
+
 export interface Overlays {
   readonly regions: readonly OverlayRegion[];
   readonly markers: readonly OverlayMarker[];
   readonly compare: CompareSeries | null;
+  readonly lines: readonly LineSeries[];
 }
 
 export interface StudyBand {

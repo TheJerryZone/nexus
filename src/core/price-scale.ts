@@ -81,10 +81,12 @@ export class PriceScale {
   }
 
   priceToY(price: number): number {
+    if (!(this.hi > this.lo)) return this.topPx + this.heightPx / 2;
     return this.topPx + (1 - (price - this.lo) / (this.hi - this.lo)) * this.heightPx;
   }
 
   yToPrice(y: number): number {
+    if (this.heightPx <= 0) return (this.lo + this.hi) / 2;
     return this.lo + (1 - (y - this.topPx) / this.heightPx) * (this.hi - this.lo);
   }
 

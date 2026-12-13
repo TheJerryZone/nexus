@@ -11,6 +11,8 @@ interface PointerState {
 
 type Mode = 'idle' | 'pan' | 'pinch' | 'price';
 
+export type TouchPolicy = 'none' | 'pan-y';
+
 const TAP_DISTANCE = 6;
 const TAP_DURATION = 350;
 
@@ -25,9 +27,10 @@ export class InteractionController {
   constructor(
     private readonly target: HTMLElement,
     private readonly engine: ChartEngine,
+    touchPolicy: TouchPolicy = 'none',
   ) {
     target.tabIndex = target.tabIndex >= 0 ? target.tabIndex : 0;
-    target.style.touchAction = 'none';
+    target.style.touchAction = touchPolicy;
     target.style.outline = 'none';
     this.listen('pointerdown', this.onDown as EventListener);
     this.listen('pointermove', this.onMove as EventListener);
@@ -150,6 +153,7 @@ export class InteractionController {
   };
 
   private onKey = (e: KeyboardEvent): void => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const width = this.engine.viewport.layout.plotWidth;
     const handled = (() => {
       switch (e.key) {
@@ -172,6 +176,15 @@ export class InteractionController {
         case 'Home':
         case '0':
           this.engine.resetView();
+          return true;
+        case 'End':
+          this.engine.scrollToRealtime();
+          return true;
+        case 'PageUp':
+          this.engine.panBy(width * 0.8);
+          return true;
+        case 'PageDown':
+          this.engine.panBy(-width * 0.8);
           return true;
         case 'Escape':
           this.engine.select(null);

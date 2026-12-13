@@ -58,6 +58,20 @@ export class TimeScale {
     return from > to ? null : { from, to };
   }
 
+  rightEdgeIndex(): number {
+    return this.xToIndex(this.widthPx);
+  }
+
+  anchorRight(index: number): void {
+    this.rightOffset = index - (this.bars - 1) - 0.5;
+    this.clamp();
+  }
+
+  scrollToRealtime(rightOffset: number): void {
+    this.rightOffset = rightOffset;
+    this.clamp();
+  }
+
   pan(dx: number): void {
     this.rightOffset -= dx / this.barSpacing;
     this.clamp();

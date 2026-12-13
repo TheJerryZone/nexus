@@ -29,7 +29,6 @@ export class CanvasRenderer {
       canvas.style.cssText = `position:absolute;inset:0;width:100%;height:100%;display:block;z-index:${z};`;
       host.appendChild(canvas);
     }
-    this.overlay.style.touchAction = 'none';
     const s = this.scene.getContext('2d');
     const o = this.overlay.getContext('2d');
     if (!s || !o) throw new Error('Canvas 2D is not available');
@@ -75,6 +74,7 @@ export class CanvasRenderer {
     if (f.study) this.drawStudy(f);
     if (f.chartType === 'candles') this.drawCandles(f);
     else this.drawLine(f);
+    if (f.lines.length) this.drawLines(f);
     if (f.compare) this.drawCompare(f);
     this.drawMarkers(f);
     if (f.replayX !== null) this.drawReplay(f, f.replayX);
@@ -192,6 +192,21 @@ export class CanvasRenderer {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fill();
+  }
+
+  private drawLines(f: SceneFrame): void {
+    const ctx = this.sctx;
+    ctx.lineJoin = 'round';
+    for (const l of f.lines) {
+      if (l.points.length < 2) continue;
+      ctx.beginPath();
+      l.points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.strokeStyle = l.color;
+      ctx.lineWidth = l.width ?? 1.5;
+      ctx.setLineDash(l.dash ? [...l.dash] : []);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
 
   private drawCompare(f: SceneFrame): void {
@@ -423,7 +438,10 @@ export class CanvasRenderer {
   }
 
   destroy(): void {
-    this.scene.remove();
-    this.overlay.remove();
+    for (const canvas of [this.scene, this.overlay]) {
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas.remove();
+    }
   }
 }

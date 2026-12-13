@@ -13,7 +13,7 @@ export interface ChartState {
   study: Study | null;
 }
 
-export const EMPTY_OVERLAYS: Overlays = { regions: [], markers: [], compare: null };
+export const EMPTY_OVERLAYS: Overlays = { regions: [], markers: [], compare: null, lines: [] };
 
 export function createChartState(chartType: ChartType, interval: Interval): ChartState {
   return {

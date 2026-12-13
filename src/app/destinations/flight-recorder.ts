@@ -124,6 +124,7 @@ export const flightRecorderDestination: WorkspaceDestination = {
       );
       recon = createChart(reconHost, {
         theme: { ...DEFAULT_THEME, fontFamily: "'Inter Variable', system-ui, sans-serif" },
+        touchAction: 'pan-y',
         ariaLabel: rebuilt.complete ? `Reconstructed chart after record ${r.seq}` : `Partial reconstructed chart after record ${r.seq}; older records were discarded`,
       });
       recon.setSeries(ws.meta(), iv, state);

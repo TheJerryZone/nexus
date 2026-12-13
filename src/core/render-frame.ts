@@ -48,6 +48,8 @@ export interface LineGeometry {
   readonly points: readonly (readonly [number, number])[];
   readonly color: string;
   readonly label: string;
+  readonly width?: number;
+  readonly dash?: readonly number[];
 }
 
 export interface StudyGeometry {
@@ -79,6 +81,7 @@ export interface SceneFrame {
   readonly regions: readonly RegionGeometry[];
   readonly markers: readonly MarkerGeometry[];
   readonly compare: LineGeometry | null;
+  readonly lines: readonly LineGeometry[];
   readonly study: StudyGeometry | null;
   readonly replayX: number | null;
   readonly title: string;
