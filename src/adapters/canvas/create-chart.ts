@@ -25,6 +25,7 @@ import { InteractionController } from './interaction-controller.ts';
 export interface ChartOptions extends Partial<ChartConfig> {
   readonly interval?: Interval;
   readonly ariaLabel?: string;
+  readonly clock?: () => number;
 }
 
 export interface ChartSnapshot {
@@ -117,7 +118,7 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
     requestFrame: () => {
       if (!frame && !destroyed) frame = win.requestAnimationFrame(render);
     },
-    now: () => Date.now(),
+    now: options.clock ?? (() => Date.now()),
   });
 
   let dpr = win.devicePixelRatio || 1;
