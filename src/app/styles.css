@@ -110,7 +110,7 @@ button, select { font: inherit; color: inherit; }
 .replay-controls { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
 .replay-controls .btn { margin: 0; flex: 1; }
 .replay-controls .btn-icon { flex: 1.4; height: 36px; }
-.workspace.replaying .chart-host { box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.35); }
+.workspace.replaying .chart-host, .workspace.historical .chart-host { box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.35); }
 .scrub-wrap { display: flex; flex-direction: column; gap: 6px; }
 .scrubber { width: 100%; accent-color: #c084fc; height: 24px; margin: 0; cursor: pointer; }
 .scrub-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); gap: 8px; }
@@ -679,6 +679,20 @@ button.tab-link { border: 0; background: none; font-family: inherit; cursor: poi
 .chaos-replay .btn { margin: 0; }
 .chaos-replay .scrubber { flex: 1 1 120px; width: auto; min-width: 100px; }
 .chaos-replay .rp-label { flex: 1 1 100%; font-size: 11px; color: var(--muted); }
-.workspace.replay-blind .ticker-change { visibility: hidden; }
-.workspace.replay-blind .ticker-price { font-size: 0; background: none; animation: none; }
-.workspace.replay-blind .ticker-price::after { content: 'Live price hidden during replay'; font-size: 11.5px; font-family: var(--sans); color: var(--muted); letter-spacing: 0; }
+.workspace.replay-blind .ticker-change, .workspace.historical .ticker-change { visibility: hidden; }
+.workspace.replay-blind .ticker-price, .workspace.historical .ticker-price { font-size: 0; background: none; animation: none; }
+.workspace.replay-blind .ticker-price::after, .workspace.historical .ticker-price::after { content: 'Live price hidden during replay'; font-size: 11.5px; font-family: var(--sans); color: var(--muted); letter-spacing: 0; }
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-group + .nav-group { margin-top: 10px; }
+.nav-group-label { padding: 0 10px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+.studio-context { display: flex; align-items: center; gap: 8px; margin: 0 8px 14px; min-width: 0; }
+.context-line { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-chip { flex: none; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border-strong); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.mode-chip[data-mode='live'] { color: var(--up); border-color: rgba(34, 211, 238, 0.4); }
+.mode-chip[data-mode='replay'], .mode-chip[data-mode='simulation'] { color: #c084fc; border-color: rgba(192, 132, 252, 0.5); }
+.mode-chip[data-mode='error'], .mode-chip[data-mode='unconfigured'] { color: var(--down); border-color: rgba(249, 115, 98, 0.45); }
+.mode-chip[data-mode='reconnecting'], .mode-chip[data-mode='rate-limited'], .mode-chip[data-mode='polling'] { color: var(--warn); }
+.topbar .mode-chip { margin-left: auto; }
+.status-pill[data-phase='replay'] { color: #c084fc; border-color: rgba(192, 132, 252, 0.5); }
+.status-pill[data-phase='replay'] .dot { background: #c084fc; }
+.ticker-meta .btn-live { width: auto; margin-top: 6px; }

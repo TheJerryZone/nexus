@@ -5,7 +5,7 @@ export type VolMeasure = 'realized' | 'stdev' | 'atr' | 'range';
 export type VolLevel = 'low' | 'normal' | 'high' | 'extreme';
 export type VolDirection = 'expanding' | 'contracting' | 'stable';
 
-export const VOL_LEVELS: readonly VolLevel[] = ['low', 'normal', 'high', 'extreme'];
+const VOL_LEVELS: readonly VolLevel[] = ['low', 'normal', 'high', 'extreme'];
 export const VOL_WINDOWS: readonly number[] = [10, 20, 50, 100];
 export const OUTCOME_HORIZONS: readonly number[] = [5, 10, 20, 50];
 
@@ -34,7 +34,7 @@ export interface MemoryConfig {
   readonly session: MarketSession;
 }
 
-export const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
+const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
   window: 20,
   longWindow: 100,
   measure: 'realized',
@@ -1250,7 +1250,7 @@ export interface AlertConfig {
   readonly unusualPct: number;
 }
 
-export const DEFAULT_ALERT_CONFIG: AlertConfig = {
+const DEFAULT_ALERT_CONFIG: AlertConfig = {
   enabled: { extreme: true, 'rapid-expansion': true, contraction: true, transition: true, unusual: true },
   cooldownBars: 20,
   rapidRate: 40,

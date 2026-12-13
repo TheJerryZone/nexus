@@ -1,5 +1,5 @@
 import { SubscriptionManager } from '../core/index.ts';
-import type { ClientMessage, ServerMessage, UpstreamState } from './wire.ts';
+import { parseServerMessage, type ClientMessage, type ServerMessage, type UpstreamState } from './wire.ts';
 
 export type StreamState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -44,7 +44,7 @@ export interface LiveStreamOptions {
 const OPEN = 1;
 
 export class LiveStream implements LiveSource {
-  readonly counters = { messages: 0, reconnects: 0, connects: 0 };
+  readonly counters = { messages: 0, rejected: 0, reconnects: 0, connects: 0 };
   private readonly options: LiveStreamOptions;
   private readonly subs = new SubscriptionManager<LiveStreamEvents>();
   private readonly wanted = new Set<string>();
@@ -128,10 +128,14 @@ export class LiveStream implements LiveSource {
       if (this.socket !== socket) return;
       this.lastMessage = Date.now();
       this.counters.messages++;
-      let msg: ServerMessage;
+      let msg: ServerMessage | null;
       try {
-        msg = JSON.parse(String(ev.data)) as ServerMessage;
+        msg = parseServerMessage(JSON.parse(String(ev.data)));
       } catch {
+        msg = null;
+      }
+      if (!msg) {
+        this.counters.rejected++;
         return;
       }
       if (msg.type === 'price') this.subs.emit('price', msg);

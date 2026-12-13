@@ -42,13 +42,6 @@ export function formatDateTime(time: number, intervalMs: number): string {
   return intervalMs >= 86_400_000 ? date : `${date} ${formatClock(time)}`;
 }
 
-export function precisionFor(price: number): number {
-  if (price >= 1000) return 2;
-  if (price >= 10) return 2;
-  if (price >= 1) return 4;
-  return 5;
-}
-
 export function ordinal(n: number): string {
   const v = Math.round(n);
   const mod100 = Math.abs(v) % 100;

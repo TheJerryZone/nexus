@@ -2,7 +2,7 @@ import { formatDateTime, formatPercent, formatPrice, formatVolume, ordinal } fro
 import { buildAutopsy } from '../intelligence/autopsy.ts';
 import { formatDuration } from '../intelligence/format.ts';
 import { h } from './dom.ts';
-import { investigate } from './investigation.ts';
+import { investigate } from './handoff.ts';
 import { candleDiff, chip, definitionList, OUTCOME_COLOR } from './widgets.ts';
 import type { Workspace } from './workspace.ts';
 
@@ -35,7 +35,7 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
     const iv = ws.interval();
     const p = ws.meta().precision;
     const records = ws.recorder.forCandle(current);
-    const a = buildAutopsy(info.candle, info.previous, iv, info.meta, records, ws.recorder.qualityFor(current), ws.volatility(20), Date.now());
+    const a = buildAutopsy(info.candle, info.previous, iv, info.meta, records, ws.recorder.qualityFor(current), ws.memory.stateAt(ws.memory.indexOf(current)), Date.now());
     const c = a.candle;
     const anatomy = h('div', { class: 'anatomy', 'aria-label': `Upper wick ${a.upperWickPct.toFixed(0)}%, body ${a.bodyPct.toFixed(0)}%, lower wick ${a.lowerWickPct.toFixed(0)}%` });
     for (const [part, pct] of [['wick', a.upperWickPct], [`body ${a.direction}`, a.bodyPct], ['wick', a.lowerWickPct]] as const) {
@@ -92,9 +92,9 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
       h('h3', { class: 'sub-title', text: 'Volatility context' }),
       a.volatility
         ? definitionList([
-            ['σ20 at candle', `${a.volatility.value.toFixed(3)}%`],
-            ['Percentile', ordinal(a.volatility.percentile)],
-            ['Regime', a.volatility.regime],
+            ['Reading at candle', `${a.volatility.value.toFixed(3)}%`],
+            ['Percentile', `${ordinal(a.volatility.percentile)} of earlier candles`],
+            ['Regime', `${a.volatility.level}, ${a.volatility.direction}`],
           ])
         : h('p', { class: 'inspect-note', text: 'Not enough prior candles to measure volatility.' }),
       h('h3', { class: 'sub-title', text: `Event timeline (${Math.min(records.length, 60)} most recent)` }),
@@ -117,7 +117,7 @@ export function createAutopsyDrawer(ws: Workspace, host: HTMLElement): AutopsyDr
     if (t === null) return;
     returnFocus = null;
     close();
-    investigate({ stream: 'market', candleTime: t });
+    investigate({ stream: 'market', symbol: ws.meta().symbol, interval: ws.interval().id, candleTime: t });
   });
   scrim.addEventListener('click', close);
   document.addEventListener('keydown', onKey);

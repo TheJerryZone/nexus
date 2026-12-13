@@ -2,10 +2,11 @@ import { formatDateTime, formatPercent, formatPrice, formatVolume, ordinal, type
 import { findAnalog, type AnalogMatch } from '../../intelligence/analog.ts';
 import { MAX_REPLAY_SPEED, MIN_REPLAY_SPEED, REPLAY_SPEEDS, ReplayController, type ReplayState } from '../../intelligence/replay.ts';
 import { BookmarkStore, comparePeriods, inspectDataset, investigateCandle, periodStats, previousNotable, regimeTransitions, replayStats, type Bookmark, type KeyValueStore, type PeriodStats } from '../../intelligence/time-machine.ts';
-import { VolatilityMemory, type VolLevel } from '../../intelligence/vol-memory.ts';
+import { VolatilityMemory } from '../../intelligence/vol-memory.ts';
 import { h, setText } from '../dom.ts';
-import { investigate } from '../investigation.ts';
-import { candleDiff, chip, definitionList, section } from '../widgets.ts';
+import { handoff, investigate, takeHandoff } from '../handoff.ts';
+import { candleDiff, chip, definitionList, section, LEVEL_COLOR } from '../widgets.ts';
+import { browserStorage } from '../preferences.ts';
 import type { WorkspaceDestination } from './types.ts';
 
 const ICONS = {
@@ -13,7 +14,6 @@ const ICONS = {
   pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
   stop: 'M6 6h12v12H6z',
 };
-const LEVEL_COLOR: Record<VolLevel, string> = { low: '#38bdf8', normal: '#94a3b8', high: '#f59e0b', extreme: '#f97362' };
 const PERIOD_COLORS = ['#38bdf8', '#c084fc', '#f59e0b', '#2dd4bf'];
 const PERIOD_FILL = ['rgba(56,189,248,0.10)', 'rgba(192,132,252,0.10)', 'rgba(245,158,11,0.10)', 'rgba(45,212,191,0.10)'];
 const MAX_PERIODS = 4;
@@ -42,13 +42,7 @@ export function setTimeMachineStorage(next: KeyValueStore | null): void {
 
 function bookmarks(): BookmarkStore {
   if (store) return store;
-  if (storage === undefined) {
-    try {
-      storage = globalThis.localStorage ?? null;
-    } catch {
-      storage = null;
-    }
-  }
+  if (storage === undefined) storage = browserStorage();
   store = new BookmarkStore(storage);
   return store;
 }
@@ -522,7 +516,9 @@ export const timeMachineDestination: WorkspaceDestination = {
       const changed = [...records].reverse().find((r) => r.outcome === 'revised' || r.outcome === 'reconciled' || r.outcome === 'late-update' || r.outcome === 'out-of-order');
       const open = h('button', { type: 'button', class: 'btn', text: 'Investigate events at cursor', title: 'Open the Flight Recorder on this candle' });
       open.disabled = records.length === 0;
-      open.addEventListener('click', () => investigate({ stream: 'market', candleTime: c.time }));
+      open.addEventListener('click', () => investigate({ stream: 'market', symbol: ws.meta().symbol, interval: iv().id, candleTime: c.time }));
+      const regime = h('button', { type: 'button', class: 'btn', text: 'Open Volatility Memory at this point', title: 'Volatility Memory will show only what was known at the replay position' });
+      regime.addEventListener('click', () => handoff('volatility', { stream: 'market', symbol: ws.meta().symbol, interval: iv().id, candleTime: c.time }));
       nodes.push(
         section(
           'Recorded events',
@@ -530,7 +526,7 @@ export const timeMachineDestination: WorkspaceDestination = {
           changed ? h('div', {}, note(`Latest correction: ${changed.reason}`), candleDiff(changed.before, changed.after, ws.meta().precision)) : '',
           note(records.length ? `${plural(records.length, 'retained event')} for this candle.` : 'No retained events for this candle.'),
           ws.recorder.complete ? '' : note('The event history is incomplete: older events were discarded, so earlier changes to this candle may be missing.', 'tm-warn'),
-          open,
+          h('div', { class: 'tm-inline' }, open, regime),
         ),
       );
       body.replaceChildren(...nodes);
@@ -974,6 +970,13 @@ export const timeMachineDestination: WorkspaceDestination = {
       }),
     ];
     render();
+    const carried = ws.asOf();
+    ws.setAsOf(null);
+    const request = takeHandoff('time-machine');
+    const transient = (time: number, to: number | null, label: string): Bookmark => ({ id: '', kind: to === null ? 'start' : 'range', label, symbol: request?.symbol ?? ws.meta().symbol, interval: request?.interval ?? iv().id, time, to, createdAt: 0 });
+    if (request?.from !== undefined && request.to !== undefined && request.to > request.from) openBookmark(transient(request.from, request.to, 'the selected period'));
+    else if (request?.candleTime !== undefined) openBookmark(transient(request.candleTime, null, 'the selected candle'));
+    else if (carried !== null) openBookmark(transient(carried, null, 'the replay point'));
     let destroyed = false;
     return {
       destroy() {

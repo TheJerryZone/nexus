@@ -3,7 +3,7 @@ import { createChart, type NexusChart } from '../../adapters/canvas/index.ts';
 import { DEFAULT_CONFIG, DEFAULT_THEME, formatPrice, formatVolume, type Candle, type ProcessingOutcome, type ProcessorCounters } from '../../core/index.ts';
 import { FlightRecorder } from '../../intelligence/flight-recorder.ts';
 import { REPLAY_SPEEDS, ReplayController } from '../../intelligence/replay.ts';
-import { investigate } from '../investigation.ts';
+import { investigate } from '../handoff.ts';
 import {
   ChaosLab,
   METRIC_DEFS,

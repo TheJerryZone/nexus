@@ -1,7 +1,7 @@
 import { formatDuration } from './format.ts';
 import { ordinal } from '../core/index.ts';
 import type { Candle, CandleMeta, DataQualityEvent, Interval, ProcessingOutcome, ProcessingRecord } from '../core/index.ts';
-import type { VolatilityAnalysis, VolPoint } from './volatility.ts';
+import type { VolState } from './vol-memory.ts';
 
 export interface CandleAutopsy {
   readonly candle: Candle;
@@ -23,7 +23,7 @@ export interface CandleAutopsy {
   readonly lastEventAt: number | null;
   readonly maxDelayMs: number | null;
   readonly quality: readonly DataQualityEvent[];
-  readonly volatility: VolPoint | null;
+  readonly volatility: VolState | null;
   readonly verdict: 'clean' | 'corrected' | 'disputed';
   readonly narrative: readonly string[];
 }
@@ -35,7 +35,7 @@ export function buildAutopsy(
   meta: CandleMeta | undefined,
   records: readonly ProcessingRecord[],
   quality: readonly DataQualityEvent[],
-  analysis: VolatilityAnalysis | null,
+  volatility: VolState | null,
   now: number,
 ): CandleAutopsy {
   const end = candle.time + interval.ms;
@@ -57,7 +57,6 @@ export function buildAutopsy(
   const lateUpdates = records.filter((r) => r.outcome === 'late-update' || r.outcome === 'out-of-order');
   const revisions = records.filter((r) => r.outcome === 'revised' || r.outcome === 'reconciled');
   const rejected = (outcomes.rejected ?? 0) + (outcomes.duplicate ?? 0);
-  const volatility = analysis?.points.find((p) => p.time === candle.time) ?? null;
   const direction = candle.close > candle.open ? 'up' : candle.close < candle.open ? 'down' : 'flat';
   const changePct = previous ? ((candle.close - previous.close) / previous.close) * 100 : null;
   const verdict = revisions.length || lateUpdates.length ? (rejected ? 'disputed' : 'corrected') : rejected ? 'disputed' : 'clean';
@@ -82,7 +81,7 @@ export function buildAutopsy(
   if (lateUpdates.length) narrative.push(`${lateUpdates.length} late or out-of-order update${lateUpdates.length === 1 ? '' : 's'} were merged without breaking the close.`);
   if (rejected) narrative.push(`${rejected} event${rejected === 1 ? ' was' : 's were'} rejected as duplicate or invalid.`);
   if (maxDelay !== null && maxDelay > 1000) narrative.push(`The slowest trade arrived ${formatDuration(maxDelay)} after it happened.`);
-  if (volatility) narrative.push(`Volatility at this candle was in the ${ordinal(volatility.percentile)} percentile (${volatility.regime}).`);
+  if (volatility) narrative.push(`Volatility at this candle was in the ${ordinal(volatility.percentile)} percentile of earlier candles (${volatility.level}).`);
   if (end > now) narrative.push('This candle is still forming; its values can change.');
 
   return {

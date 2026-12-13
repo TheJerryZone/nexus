@@ -1,3 +1,4 @@
+import type { VolLevel } from '../intelligence/vol-memory.ts';
 import { formatDateTime, formatPercent, formatPrice, formatVolume, type Candle, type CandleInfo, type ProcessingOutcome } from '../core/index.ts';
 import { h } from './dom.ts';
 
@@ -13,6 +14,8 @@ export const OUTCOME_COLOR: Record<ProcessingOutcome, string> = {
   unchanged: '#334155',
   rejected: '#f97362',
 };
+
+export const LEVEL_COLOR: Record<VolLevel, string> = { low: '#38bdf8', normal: '#94a3b8', high: '#f59e0b', extreme: '#f97362' };
 
 export function chip(text: string, color: string, extra = ''): HTMLSpanElement {
   const el = h('span', { class: `chip ${extra}`.trim(), text });

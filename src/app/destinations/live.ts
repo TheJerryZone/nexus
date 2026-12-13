@@ -1,6 +1,6 @@
 import type { CandleInfo, DataQualityEvent } from '../../core/index.ts';
 import { h, setText } from '../dom.ts';
-import { investigate } from '../investigation.ts';
+import { investigate } from '../handoff.ts';
 import { candleRows, definitionList, section } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
@@ -51,7 +51,7 @@ export const liveDestination: WorkspaceDestination = {
     };
 
     autopsyBtn.addEventListener('click', () => selected && ws.openAutopsy(selected.candle.time));
-    forensicBtn.addEventListener('click', () => selected && investigate({ stream: 'market', candleTime: selected.candle.time }));
+    forensicBtn.addEventListener('click', () => selected && investigate({ stream: 'market', symbol: ws.meta().symbol, interval: ws.interval().id, candleTime: selected.candle.time }));
     const offs = [
       ws.chart.subscribe('crosshair', (info) => renderCandle(info ?? selected, info ? 'hover' : 'selected')),
       ws.chart.subscribe('select', (info) => {

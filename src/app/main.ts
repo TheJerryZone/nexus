@@ -7,15 +7,15 @@ import { liveDestination } from './destinations/live.ts';
 import { timeMachineDestination } from './destinations/time-machine.ts';
 import type { MountedDestination, WorkspaceDestination } from './destinations/types.ts';
 import { volatilityDestination } from './destinations/volatility.ts';
-import { h } from './dom.ts';
+import { h, setText } from './dom.ts';
 import { enterView, sheetIn } from './motion.ts';
-import { setSyntheticForensics } from './investigation.ts';
+import { setSyntheticForensics } from './handoff.ts';
 import { installTooltips } from './tooltip.ts';
 import { CHAOS_META } from '../intelligence/chaos.ts';
 import { createChaosView, type ChaosView } from './views/chaos-view.ts';
 import { mountEngineRoom } from './views/engine-room.ts';
 import { mountOverview } from './views/overview.ts';
-import { createWorkspace, type Workspace } from './workspace.ts';
+import { createWorkspace, PHASE_LABEL, type Workspace } from './workspace.ts';
 
 interface FullDestination {
   readonly id: string;
@@ -32,6 +32,13 @@ const ENGINE: FullDestination = { id: 'engine-room', label: 'Engine Room', short
 
 type Destination = WorkspaceDestination | FullDestination;
 const DESTINATIONS: readonly Destination[] = [OVERVIEW, liveDestination, timeMachineDestination, volatilityDestination, flightRecorderDestination, CHAOS, ENGINE];
+const NAV_GROUPS: readonly { readonly label: string; readonly ids: readonly string[] }[] = [
+  { label: 'Studio', ids: ['overview'] },
+  { label: 'Engine', ids: ['live', 'engine-room'] },
+  { label: 'Investigation', ids: ['time-machine', 'volatility', 'flight-recorder'] },
+  { label: 'Simulation', ids: ['chaos-lab'] },
+];
+const HISTORICAL_VIEWS = ['time-machine', 'volatility', 'flight-recorder'];
 const TAB_IDS = ['overview', 'live', 'time-machine', 'chaos-lab'];
 const MORE_ICON = 'M5 12h.01M12 12h.01M19 12h.01';
 
@@ -60,7 +67,10 @@ setSyntheticForensics(() => (chaos ? { recorder: chaos.recorder, chart: chaos.ch
 const fullHost = h('div', { class: 'full-host', hidden: true });
 let chaos: ChaosView | null = null;
 const main = h('main', { class: 'content', id: 'main', tabindex: '-1' });
-const navLinks = DESTINATIONS.map((d) => h('a', { href: `#/${d.id}`, class: 'nav-link', 'data-id': d.id, title: d.description }, navIcon(d.icon), h('span', { class: 'nav-label', text: d.label })));
+const navLinks = DESTINATIONS.map((d, i) => h('a', { href: `#/${d.id}`, class: 'nav-link', 'data-id': d.id, title: d.description, 'aria-keyshortcuts': `Alt+${i + 1}` }, navIcon(d.icon), h('span', { class: 'nav-label', text: d.label })));
+const navGroups = NAV_GROUPS.map((g) => h('div', { class: 'nav-group', role: 'group', 'aria-label': g.label }, h('div', { class: 'nav-group-label', 'aria-hidden': 'true', text: g.label }), ...navLinks.filter((a) => g.ids.includes(a.dataset.id!))));
+const modeChips = [0, 1].map(() => h('span', { class: 'mode-chip', role: 'status' }));
+const contextLine = h('div', { class: 'context-line mono' });
 const tabLinks = DESTINATIONS.filter((d) => TAB_IDS.includes(d.id)).map((d) => h('a', { href: `#/${d.id}`, class: 'tab-link', 'data-id': d.id }, navIcon(d.icon), h('span', { text: d.short })));
 const moreBtn = h('button', { type: 'button', class: 'tab-link', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'more-sheet' }, navIcon(MORE_ICON), h('span', { text: 'More' }));
 const sheetLinks = DESTINATIONS.map((d) => h('a', { href: `#/${d.id}`, class: 'sheet-link', 'data-id': d.id }, navIcon(d.icon), h('span', { class: 'sheet-text' }, h('strong', { text: d.label }), h('span', { text: d.description }))));
@@ -78,10 +88,11 @@ app.append(
     { class: 'sidebar', 'aria-label': 'Primary' },
     h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('strong', { text: 'NEXUS' })),
     h('p', { class: 'brand-tag', text: 'A chart that can explain itself' }),
-    h('div', { class: 'nav-list' }, ...navLinks),
+    h('div', { class: 'studio-context' }, modeChips[0], contextLine),
+    h('div', { class: 'nav-list' }, ...navGroups),
     h('p', { class: 'sidebar-foot', text: 'Charting engine built from scratch on Canvas 2D. Market data by Twelve Data.' }),
   ),
-  h('header', { class: 'topbar' }, h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('strong', { text: 'NEXUS' })), h('div', { class: 'topbar-view' }, viewTitle, viewDesc)),
+  h('header', { class: 'topbar' }, h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('strong', { text: 'NEXUS' })), h('div', { class: 'topbar-view' }, viewTitle, viewDesc), modeChips[1]),
   main,
   h('nav', { class: 'tabbar', 'aria-label': 'Primary mobile' }, ...tabLinks, moreBtn),
 );
@@ -125,7 +136,25 @@ sheet.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const dest = DESTINATIONS[Number(e.key) - 1];
+  if (!dest) return;
+  e.preventDefault();
+  location.hash = `#/${dest.id}`;
 });
+
+function renderMode(): void {
+  const synthetic = currentId === 'chaos-lab' || (currentId === 'engine-room' && fullHost.querySelector('.er-synth:not([hidden])') !== null) || (currentId === 'flight-recorder' && ws.root.dataset.stream === 'synthetic');
+  const replay = !synthetic && ws.chart.getState().replayCursor !== null;
+  const phase = ws.feed.status.phase;
+  const mode = synthetic ? 'simulation' : replay ? 'replay' : phase;
+  const label = synthetic ? 'SIMULATION' : replay ? 'REPLAY' : PHASE_LABEL[phase].toUpperCase();
+  for (const chip of modeChips) {
+    chip.dataset.mode = mode;
+    setText(chip, label);
+  }
+  setText(contextLine, synthetic ? `${CHAOS_META.symbol} · synthetic` : `${ws.meta().symbol} · ${ws.interval().label}`);
+}
 
 let mounted: MountedDestination | null = null;
 let currentId = '';
@@ -135,9 +164,11 @@ function route(): void {
   const id = location.hash.replace(/^#\/?/, '') || 'overview';
   const dest = DESTINATIONS.find((d) => d.id === id) ?? DESTINATIONS[0];
   if (dest.id === currentId) return;
+  const replayAt = currentId === 'time-machine' ? ws.chart.getState().replayCursor : ws.asOf();
   currentId = dest.id;
   mounted?.destroy();
   mounted = null;
+  ws.setAsOf(HISTORICAL_VIEWS.includes(dest.id) ? replayAt : null);
   drawer.close();
   ws.slots.panel.replaceChildren();
   ws.slots.timeline.replaceChildren();
@@ -175,7 +206,11 @@ function route(): void {
   pageHeading.hidden = isFull && fullHost.querySelector('h1') !== null;
   if (!firstRoute) main.focus({ preventScroll: true });
   firstRoute = false;
+  renderMode();
 }
 
 window.addEventListener('hashchange', route);
+ws.onChange(renderMode);
+ws.feed.on('status', renderMode);
+setInterval(renderMode, 1000);
 route();

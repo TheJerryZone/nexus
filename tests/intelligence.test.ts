@@ -5,7 +5,7 @@ import { correlation, findAnalog } from '../src/intelligence/analog.ts';
 import { buildAutopsy } from '../src/intelligence/autopsy.ts';
 import { FlightRecorder } from '../src/intelligence/flight-recorder.ts';
 import { ReplayController } from '../src/intelligence/replay.ts';
-import { analyzeVolatility, rollingVolatility } from '../src/intelligence/volatility.ts';
+import { VolatilityMemory } from '../src/intelligence/vol-memory.ts';
 
 const M = 60_000;
 const ONE = intervalById('1min');
@@ -19,42 +19,6 @@ function walk(rets: number[], start = 100): Candle[] {
     return { time: T0 + i * M, open: o, high: Math.max(o, p) * 1.0005, low: Math.min(o, p) * 0.9995, close: p, volume: 1 };
   });
 }
-
-describe('Volatility Memory', () => {
-  it('computes rolling standard deviation of log returns', () => {
-    const candles = walk([0, 0.01, -0.01, 0.01, -0.01, 0.01]);
-    const vol = rollingVolatility(candles, 4);
-    expect(Number.isNaN(vol[3])).toBe(true);
-    expect(vol[4]).toBeGreaterThan(1);
-    expect(vol[5]).toBeCloseTo(vol[4], 1);
-  });
-
-  it('detects expansion and contraction regimes and explains them', () => {
-    const rets = [...Array(150).fill(0).map((_, i) => (i % 2 ? 0.001 : -0.001)), ...Array(60).fill(0).map((_, i) => (i % 2 ? 0.02 : -0.02))];
-    const a = analyzeVolatility(walk(rets), { window: 10, longWindow: 50 });
-    expect(a.current!.regime).toBe('expansion');
-    expect(a.segments.some((s) => s.kind === 'contraction')).toBe(true);
-    expect(a.segments.at(-1)!.kind).toBe('expansion');
-    expect(a.ratio!).toBeGreaterThan(1);
-    expect(a.explanation[0]).toMatch(/expanding/);
-    expect(a.values.size).toBe(a.points.length);
-  });
-
-  it('finds historical analogs with forward outcomes', () => {
-    const candles = generateCandles({ interval: ONE, count: 1500, endTime: T0, seed: 3 });
-    const a = analyzeVolatility(candles, { window: 20 });
-    for (const an of a.analogs) {
-      expect(an.time).toBeLessThan(a.current!.time);
-      expect(an.forwardRangePct).toBeGreaterThan(0);
-    }
-  });
-
-  it('handles short histories', () => {
-    const a = analyzeVolatility(walk([0, 0.01]), { window: 20 });
-    expect(a.current).toBeNull();
-    expect(a.explanation[0]).toMatch(/At least/);
-  });
-});
 
 describe('Analog search', () => {
   it('correlates identical shapes perfectly', () => {
@@ -204,8 +168,9 @@ describe('Candle Autopsy', () => {
     tick(T0 + 3000, 98, 4000);
     engine.loadHistory([{ time: T0, open: 100, high: 106, low: 97, close: 103, volume: 9 }], { asOf: T0 + 4000, reconcile: true });
     const info = engine.candleInfo(T0)!;
-    const vol = analyzeVolatility(engine.allCandles(), { window: 10 });
-    const a = buildAutopsy(info.candle, info.previous, ONE, info.meta, rec.forCandle(T0), rec.qualityFor(T0), vol, T0 + 10_000);
+    const memory = new VolatilityMemory({ window: 10, intervalMs: M });
+    memory.update(generateCandles({ interval: ONE, count: 400, endTime: T0, seed: 4 }));
+    const a = buildAutopsy(info.candle, info.previous, ONE, info.meta, rec.forCandle(T0), rec.qualityFor(T0), memory.stateAt(memory.indexOf(T0)), T0 + 10_000);
     expect(a.status).toBe('forming');
     expect(a.lateUpdates).toHaveLength(1);
     expect(a.revisions).toHaveLength(1);

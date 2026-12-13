@@ -4,7 +4,7 @@ import { animate as motionAnimate } from 'motion';
 
 const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-export function reducedMotion(): boolean {
+function reducedMotion(): boolean {
   return query?.matches ?? false;
 }
 
@@ -34,9 +34,4 @@ export function staggerIn(elements: ArrayLike<Element>): void {
 export function sheetIn(el: HTMLElement): void {
   if (reducedMotion()) return;
   motionAnimate(el, { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0)'] }, { duration: 0.24, ease: 'easeOut' });
-}
-
-export function flash(el: HTMLElement): void {
-  if (reducedMotion()) return;
-  motionAnimate(el, { backgroundColor: ['rgba(56,189,248,0.22)', 'rgba(56,189,248,0)'] }, { duration: 0.8 });
 }

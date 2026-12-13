@@ -168,12 +168,12 @@ function candleKeys(r: ProcessingRecord): number[] {
   return keys;
 }
 
-export function stateAfter(r: ProcessingRecord, time: number): Candle | null {
+function stateAfter(r: ProcessingRecord, time: number): Candle | null {
   if (r.candleTime === time) return r.after;
   return r.filled?.find((c) => c.time === time) ?? null;
 }
 
-export function stateBefore(r: ProcessingRecord, time: number): Candle | null {
+function stateBefore(r: ProcessingRecord, time: number): Candle | null {
   return r.candleTime === time ? r.before : null;
 }
 

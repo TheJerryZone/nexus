@@ -1,7 +1,7 @@
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { ServerMessage, UpstreamState } from '../src/data/wire.ts';
+import { parseClientMessage, type ClientMessage, type ServerMessage, type UpstreamState } from '../src/data/wire.ts';
 
 export interface LiveHubOptions {
   readonly apiKey: string | null;
@@ -27,8 +27,14 @@ interface Client {
   messages: number;
 }
 
+function numeric(value: unknown): number | null {
+  if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 export class LiveHub {
-  readonly stats = { clients: 0, upstreamMessages: 0, relayed: 0, reconnects: 0, upstreamConnects: 0, refusedConnections: 0, refusedSubscriptions: 0, throttledClients: 0 };
+  readonly stats = { clients: 0, upstreamMessages: 0, upstreamRejected: 0, relayed: 0, reconnects: 0, upstreamConnects: 0, refusedConnections: 0, refusedSubscriptions: 0, throttledClients: 0 };
   private readonly options: LiveHubOptions;
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   private readonly clients = new Set<Client>();
@@ -116,13 +122,14 @@ export class LiveHub {
       client.socket.close(1008, 'Too many messages');
       return;
     }
-    let msg: { type?: unknown; symbol?: unknown };
+    let msg: ClientMessage | null;
     try {
-      msg = JSON.parse(data.toString()) as { type?: unknown; symbol?: unknown };
+      msg = parseClientMessage(JSON.parse(data.toString()));
     } catch {
-      return;
+      msg = null;
     }
-    const symbol = typeof msg.symbol === 'string' ? msg.symbol.trim().toUpperCase() : '';
+    if (!msg) return;
+    const symbol = msg.symbol;
     if (msg.type === 'subscribe') {
       if (!this.options.isAllowedSymbol(symbol)) {
         this.send(client, { type: 'subscription', symbol, ok: false, detail: 'Symbol is not supported by NEXUS' });
@@ -251,18 +258,21 @@ export class LiveHub {
       return;
     }
     if (msg.event === 'price') {
-      const symbol = String(msg.symbol ?? '');
-      const price = Number(msg.price);
-      const ts = Number(msg.timestamp);
-      if (!symbol || !Number.isFinite(price) || !Number.isFinite(ts)) return;
-      const dayVolume = Number(msg.day_volume);
+      const symbol = typeof msg.symbol === 'string' ? msg.symbol : '';
+      const price = numeric(msg.price);
+      const ts = numeric(msg.timestamp);
+      if (!symbol || price === null || price <= 0 || ts === null || ts <= 0) {
+        this.stats.upstreamRejected++;
+        return;
+      }
+      const dayVolume = numeric(msg.day_volume);
       this.broadcast(symbol, {
         type: 'price',
         id: `${this.epoch}-${String(++this.priceSeq).padStart(12, '0')}`,
         symbol,
         price,
         time: ts < 1e12 ? ts * 1000 : ts,
-        dayVolume: Number.isFinite(dayVolume) ? dayVolume : null,
+        dayVolume: dayVolume !== null && dayVolume >= 0 ? dayVolume : null,
         receivedAt: Date.now(),
       });
     } else if (msg.event === 'subscribe-status') {

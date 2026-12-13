@@ -22,11 +22,10 @@ import {
   type VolMeasure,
 } from '../../intelligence/vol-memory.ts';
 import { h, setText } from '../dom.ts';
-import { investigate } from '../investigation.ts';
-import { chip, definitionList, section } from '../widgets.ts';
+import { handoff, investigate, takeHandoff } from '../handoff.ts';
+import { chip, definitionList, section, LEVEL_COLOR } from '../widgets.ts';
 import type { WorkspaceDestination } from './types.ts';
 
-const LEVEL_COLOR: Record<VolLevel, string> = { low: '#38bdf8', normal: '#94a3b8', high: '#f59e0b', extreme: '#f97362' };
 const LEVEL_FILL: Record<VolLevel, string> = { low: 'rgba(56,189,248,0.07)', normal: 'rgba(148,163,184,0.05)', high: 'rgba(245,158,11,0.07)', extreme: 'rgba(249,115,98,0.10)' };
 const LEVEL_SHORT: Record<VolLevel, string> = { low: 'LOW', normal: 'NORM', high: 'HIGH', extreme: 'EXT' };
 const DIRECTION_COLOR: Record<VolDirection, string> = { expanding: '#f97362', contracting: '#38bdf8', stable: '#94a3b8' };
@@ -135,6 +134,7 @@ export const volatilityDestination: WorkspaceDestination = {
     const m = ws.memory;
     const iv = () => ws.interval();
     const when = (t: number) => formatDateTime(t, iv().ms);
+    const here = () => ({ stream: 'market' as const, symbol: ws.meta().symbol, interval: iv().id });
 
     const focusRange = (from: number, to: number, select: number) => {
       const candles = ws.chart.getAllCandles();
@@ -197,7 +197,9 @@ export const volatilityDestination: WorkspaceDestination = {
 
     const regimeDetails = (r: Regime) => {
       const open = h('button', { type: 'button', class: 'btn', text: 'Investigate this regime in Flight Recorder', title: 'Open the Flight Recorder filtered to this regime’s market-time range' });
-      open.addEventListener('click', () => investigate({ stream: 'market', from: r.from, to: r.to + iv().ms - 1 }));
+      open.addEventListener('click', () => investigate({ ...here(), from: r.from, to: r.to + iv().ms - 1 }));
+      const replay = h('button', { type: 'button', class: 'btn', text: 'Replay this regime in Time Machine' });
+      replay.addEventListener('click', () => handoff('time-machine', { ...here(), from: r.from, to: r.to }));
       const show = h('button', { type: 'button', class: 'btn', text: 'Show on chart' });
       show.addEventListener('click', () => focusRange(r.from, r.to, r.to));
       return h(
@@ -218,7 +220,7 @@ export const volatilityDestination: WorkspaceDestination = {
           ['Candles expanding', String(r.expandingBars)],
           ['Candles contracting', String(r.contractingBars)],
         ]),
-        h('div', { class: 'vm-actions' }, show, open),
+        h('div', { class: 'vm-actions' }, show, open, replay),
       );
     };
 
@@ -301,7 +303,9 @@ export const volatilityDestination: WorkspaceDestination = {
       const show = h('button', { type: 'button', class: 'btn', text: 'Show on chart' });
       show.addEventListener('click', () => focusRange(match.from, match.time + 50 * iv().ms, match.time));
       const open = h('button', { type: 'button', class: 'btn', text: 'Investigate in Flight Recorder' });
-      open.addEventListener('click', () => investigate({ stream: 'market', from: match.from, to: match.time + iv().ms - 1 }));
+      open.addEventListener('click', () => investigate({ ...here(), from: match.from, to: match.time + iv().ms - 1 }));
+      const replay = h('button', { type: 'button', class: 'btn', text: 'Replay this period in Time Machine' });
+      replay.addEventListener('click', () => handoff('time-machine', { ...here(), from: match.from, to: match.time }));
       return h(
         'div',
         { class: 'vm-match-detail' },
@@ -332,7 +336,7 @@ export const volatilityDestination: WorkspaceDestination = {
             }),
           ),
         ),
-        h('div', { class: 'vm-actions' }, show, open),
+        h('div', { class: 'vm-actions' }, show, open, replay),
       );
     };
 
@@ -531,6 +535,10 @@ export const volatilityDestination: WorkspaceDestination = {
         const s = mem.summary();
         const cmp = compareSummaries(here, s);
         const agree = regimeAgreement(m, mem);
+        const regimes = mem.regimes();
+        const latest = regimes[regimes.length - 1];
+        const replayRow = h('button', { type: 'button', class: 'btn', text: `Replay its ${latest?.level ?? ''} regime in Time Machine`, title: `Switches the workspace to ${row.symbol} ${intervalById(row.intervalId).label}` });
+        if (latest) replayRow.addEventListener('click', () => handoff('time-machine', { stream: 'market', symbol: row.symbol, interval: row.intervalId, from: latest.from, to: latest.to }));
         const volumeMissing = row.bars.length > 0 && row.bars.every((b) => b.volume === null);
         return h(
           'li',
@@ -538,6 +546,7 @@ export const volatilityDestination: WorkspaceDestination = {
           h('div', { class: 'vm-item-head' }, title, s.ready ? chip(s.level!, LEVEL_COLOR[s.level!]) : chip('insufficient', '#94a3b8'), remove),
           h('p', { class: 'item-sub', text: summaryLine(s) }),
           h('p', { class: 'vm-verdict', text: cmp.verdict }),
+          latest ? h('div', { class: 'vm-actions' }, replayRow) : '',
           h('p', { class: 'item-sub', text: [agree ? `Same regime on ${agree.share.toFixed(0)}% of ${plural(agree.shared, 'shared candle')}.` : row.intervalId === iv().id ? 'No shared candle times to compare candle by candle.' : 'Different timeframe: compared by percentile and annualized σ only.', `${plural(s.candles, 'candle')} loaded${s.gaps ? `, ${plural(s.gaps, 'missing interval')} excluded` : ''}.`, volumeMissing ? 'Volume not provided.' : ''].filter(Boolean).join(' ') }),
         );
       });
@@ -725,6 +734,11 @@ export const volatilityDestination: WorkspaceDestination = {
     };
     const off = ws.onChange(throttled);
     tick();
+    const request = takeHandoff('volatility', { symbol: ws.meta().symbol, interval: iv().id });
+    const target = request?.candleTime ?? ws.asOf();
+    const regime = target === null ? null : (m.regimeAt(target) ?? null);
+    if (regime) selectRegime(regime, true);
+    if (target !== null) ws.chart.select(target);
     return {
       destroy() {
         destroyed = true;

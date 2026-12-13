@@ -2,11 +2,9 @@ import { formatPercent, formatPrice, ordinal } from '../../core/index.ts';
 import { h, relativeTime, setText } from '../dom.ts';
 import { staggerIn } from '../motion.ts';
 import { drawSpark } from '../spark.ts';
-import { chip } from '../widgets.ts';
+import { chip, LEVEL_COLOR } from '../widgets.ts';
 import { PHASE_LABEL, type Workspace } from '../workspace.ts';
 import type { ChaosView } from './chaos-view.ts';
-
-const REGIME_COLOR = { expansion: '#f97362', contraction: '#38bdf8', normal: '#94a3b8' } as const;
 
 export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => ChaosView | null): { destroy(): void } {
   const summary = h('p', { class: 'ov-summary' });
@@ -67,7 +65,7 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     const s = ws.feed.status;
     const candles = ws.chart.getAllCandles();
     const c = ws.chart.getCounters();
-    const a = ws.volatility(20);
+    const state = ws.memory.current();
     const chaos = getChaos();
     setText(symbol, `${meta.symbol} · ${meta.name}`);
     setText(price, q ? formatPrice(q.price, meta.precision) : '—');
@@ -88,14 +86,14 @@ export function mountOverview(host: HTMLElement, ws: Workspace, getChaos: () => 
     const parts: string[] = [];
     if (q) parts.push(`${meta.symbol} is at ${formatPrice(q.price, meta.precision)}${pct !== null ? `, ${formatPercent(pct)} on the day` : ''}.`);
     else parts.push(`${meta.symbol}: ${s.detail}`);
-    if (a.current) parts.push(`Volatility is ${a.current.regime === 'normal' ? 'in its normal band' : a.current.regime === 'expansion' ? 'expanding' : 'contracting'} (${ordinal(a.current.percentile)} percentile).`);
+    if (state) parts.push(`Volatility is ${state.level} and ${state.direction} (${ordinal(state.percentile)} percentile of earlier candles).`);
     parts.push(`The engine has processed ${c.received.toLocaleString()} events: ${c.duplicates} duplicates rejected, ${c.late + c.outOfOrder} late or out-of-order merged, ${c.reconciled + c.revisions} corrections applied.`);
     setText(summary, parts.join(' '));
 
     tm.replaceChildren(h('strong', { class: 'mono', text: candles.length.toLocaleString() }), h('span', { text: ` ${iv.label} candles ready to replay` }));
     vol.replaceChildren(
-      a.current ? chip(a.current.regime, REGIME_COLOR[a.current.regime]) : h('span', { text: 'Waiting for data' }),
-      a.current ? h('span', { class: 'mono', text: ` σ20 ${a.current.value.toFixed(3)}%` }) : '',
+      state ? chip(state.level, LEVEL_COLOR[state.level]) : h('span', { text: `Needs ${ws.memory.minimumCandles} closed candles` }),
+      state ? h('span', { class: 'mono', text: ` ${state.value.toFixed(3)}% · ${state.direction}` }) : '',
     );
     const counts = ws.recorder.outcomeCounts();
     fr.replaceChildren(h('strong', { class: 'mono', text: ws.recorder.size.toLocaleString() }), h('span', { text: ` records · ${counts.revised + counts.reconciled} revisions · ${counts['late-update'] + counts['out-of-order']} late` }));

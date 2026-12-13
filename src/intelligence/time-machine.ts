@@ -343,7 +343,7 @@ export interface CandleInvestigation {
 
 const LOOKBACK = 20;
 
-export function candleRangeRatio(candles: readonly Candle[], index: number, lookback = LOOKBACK): number | null {
+function candleRangeRatio(candles: readonly Candle[], index: number, lookback = LOOKBACK): number | null {
   if (index < lookback) return null;
   let sum = 0;
   for (let i = index - lookback; i < index; i++) sum += candles[i].high - candles[i].low;
@@ -451,8 +451,8 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-export const BOOKMARK_STORAGE_KEY = 'nexus.time-machine.bookmarks.v1';
-export const MAX_BOOKMARKS = 200;
+const BOOKMARK_STORAGE_KEY = 'nexus.time-machine.bookmarks.v1';
+const MAX_BOOKMARKS = 200;
 const MAX_LABEL = 80;
 const KINDS: readonly BookmarkKind[] = ['candle', 'start', 'range'];
 

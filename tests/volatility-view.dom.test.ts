@@ -3,7 +3,7 @@ import { intervalById, type Candle } from '../src/core/index.ts';
 import { findSymbol } from '../src/data/catalog.ts';
 import { generateCandles } from '../src/data/synthetic.ts';
 import { volatilityDestination } from '../src/app/destinations/volatility.ts';
-import { takeInvestigation } from '../src/app/investigation.ts';
+import { takeHandoff } from '../src/app/handoff.ts';
 import { VolatilityAlerts, VolatilityMemory } from '../src/intelligence/vol-memory.ts';
 import type { Workspace } from '../src/app/workspace.ts';
 
@@ -37,6 +37,8 @@ function fakeWorkspace() {
     interval: () => interval,
     memory,
     alerts,
+    asOf: () => null,
+    setAsOf: () => undefined,
     syncMemory: () => {
       const k = `${meta.symbol}|${interval.id}`;
       if (k !== key) {
@@ -100,7 +102,7 @@ describe('Volatility Memory view', () => {
     const regions = f.chart.setOverlays.mock.calls.at(-1)![0].regions;
     expect(regions.some((x: { from: number; to: number }) => x.from === r.from && x.to === r.to)).toBe(true);
     [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Investigate this regime in Flight Recorder')!.click();
-    expect(takeInvestigation()).toEqual({ stream: 'market', from: r.from, to: r.to + 60_000 - 1 });
+    expect(takeHandoff('flight-recorder')).toMatchObject({ stream: 'market', from: r.from, to: r.to + 60_000 - 1 });
     [...f.selectSubs][0]({ candle: { time: f.memory.regimes()[2].from } });
     expect(f.ws.slots.timeline.querySelector('.vm-seg[aria-selected=true]')!.getAttribute('data-id')).toBe(f.memory.regimes()[2].id);
     mounted.destroy();

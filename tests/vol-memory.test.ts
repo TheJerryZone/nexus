@@ -3,7 +3,6 @@ import { ChartEngine, intervalById, tradeEvent, type Candle } from '../src/core/
 import { findSymbol } from '../src/data/catalog.ts';
 import { generateCandles } from '../src/data/synthetic.ts';
 import { ChaosLab } from '../src/intelligence/chaos.ts';
-import { rollingVolatility } from '../src/intelligence/volatility.ts';
 import {
   compareFingerprints,
   compareSummaries,
@@ -71,10 +70,13 @@ describe('Volatility measures', () => {
     expect(Number.isFinite(m.valueAt(10))).toBe(true);
   });
 
-  it('matches the existing rolling standard deviation', () => {
+  it('computes the rolling sample standard deviation of log returns', () => {
     const m = memory(candles, { window: 20, measure: 'stdev' });
-    const ref = rollingVolatility(candles, 20);
-    for (const i of [20, 55, 119]) expect(m.valueAt(i)).toBeCloseTo(ref[i], 9);
+    for (const i of [20, 55, 119]) {
+      const rets = Array.from({ length: 20 }, (_, k) => Math.log(candles[i - k].close / candles[i - k - 1].close) * 100);
+      const mean = rets.reduce((x, y) => x + y, 0) / 20;
+      expect(m.valueAt(i)).toBeCloseTo(Math.sqrt(rets.reduce((x, y) => x + (y - mean) ** 2, 0) / 19), 9);
+    }
   });
 
   it('computes Average True Range and price range as percentages', () => {

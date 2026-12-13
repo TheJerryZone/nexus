@@ -3,7 +3,7 @@ import { intervalById, type Candle } from '../src/core/index.ts';
 import { findSymbol } from '../src/data/catalog.ts';
 import { generateCandles } from '../src/data/synthetic.ts';
 import { setTimeMachineStorage, timeMachineDestination } from '../src/app/destinations/time-machine.ts';
-import { takeInvestigation } from '../src/app/investigation.ts';
+import { takeHandoff } from '../src/app/handoff.ts';
 import { VolatilityMemory } from '../src/intelligence/vol-memory.ts';
 import type { Workspace } from '../src/app/workspace.ts';
 
@@ -55,6 +55,8 @@ function fakeWorkspace(count = 600) {
     meta: () => meta,
     interval: () => interval,
     dataVersion: () => 1,
+    asOf: () => null,
+    setAsOf: () => undefined,
     open: (symbol: string, id: string) => {
       if (!findSymbol(symbol)) return false;
       opened.push([symbol, id]);
@@ -105,7 +107,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   document.body.replaceChildren();
-  takeInvestigation();
+  takeHandoff('flight-recorder');
 });
 
 describe('Time Machine view', () => {
@@ -227,7 +229,7 @@ describe('Time Machine view', () => {
     expect(panel.textContent).toContain('200 candles before the replay position.');
     expect(panel.textContent).toContain('history refresh changed the close');
     button(panel, 'Investigate events at cursor').click();
-    expect(takeInvestigation()).toEqual({ stream: 'market', candleTime: f.candles()[300].time });
+    expect(takeHandoff('flight-recorder')).toMatchObject({ stream: 'market', candleTime: f.candles()[300].time });
     const regime = panel.querySelector<HTMLButtonElement>('button.tm-regime');
     expect(regime).not.toBeNull();
     const from = Number(regime!.dataset.from);

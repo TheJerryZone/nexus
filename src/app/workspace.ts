@@ -2,6 +2,7 @@ import { createChart, type NexusChart } from '../adapters/canvas/index.ts';
 import {
   DEFAULT_CONFIG,
   DEFAULT_THEME,
+  formatDateTime,
   formatPercent,
   formatPrice,
   INTERVALS,
@@ -15,9 +16,9 @@ import { LiveStream } from '../data/live-stream.ts';
 import { httpMarketApi } from '../data/market-api.ts';
 import { MarketFeed, type FeedQuote, type FeedStatus } from '../data/market-feed.ts';
 import { FlightRecorder, isSyntheticSource } from '../intelligence/flight-recorder.ts';
-import { analyzeVolatility, type VolatilityAnalysis } from '../intelligence/volatility.ts';
-import { VolatilityAlerts, VolatilityMemory, type VolAlert } from '../intelligence/vol-memory.ts';
+import { VolatilityAlerts, VolatilityMemory, type MemoryConfig, type VolAlert } from '../intelligence/vol-memory.ts';
 import { h, relativeTime, setText } from './dom.ts';
+import { Preferences } from './preferences.ts';
 
 const KIND_LABEL: Record<string, string> = { crypto: 'Crypto', forex: 'Forex', commodity: 'Commodities', stock: 'Stocks', etf: 'ETFs', index: 'Indices' };
 
@@ -48,18 +49,19 @@ export interface Workspace {
   meta(): SymbolMeta;
   interval(): Interval;
   dataVersion(): number;
-  volatility(window: number): VolatilityAnalysis;
   readonly memory: VolatilityMemory;
   readonly alerts: VolatilityAlerts;
   syncMemory(): VolAlert[];
   open(symbol: string, intervalId: string): boolean;
+  asOf(): number | null;
+  setAsOf(time: number | null): void;
   onChange(handler: () => void): () => void;
   setAutopsyHandler(handler: (time: number) => void): void;
   openAutopsy(time: number): void;
   destroy(): void;
 }
 
-export function createWorkspace(): Workspace {
+export function createWorkspace(preferences: Preferences = new Preferences()): Workspace {
   const symbolSelect = h('select', { class: 'symbol-select', 'aria-label': 'Market symbol' });
   const groups = new Map<string, HTMLOptGroupElement>();
   for (const s of CATALOG) {
@@ -87,6 +89,7 @@ export function createWorkspace(): Workspace {
   const updated = h('div', { class: 'ticker-updated' });
   const pill = h('div', { class: 'status-pill', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'dot' }), h('span', { class: 'label' }));
   const statusDetail = h('div', { class: 'status-detail' });
+  const liveBtn = h('button', { type: 'button', class: 'btn btn-live', text: 'Return to live', hidden: true });
   const chartHost = h('div', { class: 'chart-host' });
   const panel = h('div', { class: 'inspector-body', id: 'inspector-body' });
   const inspectorToggle = h('button', { type: 'button', class: 'inspector-toggle', 'aria-expanded': 'false', 'aria-controls': 'inspector-body' }, h('span', { class: 'grip', 'aria-hidden': 'true' }), h('span', { class: 'inspector-toggle-label', text: 'Show details' }));
@@ -102,7 +105,7 @@ export function createWorkspace(): Workspace {
       { class: 'ticker' },
       h('div', { class: 'ticker-id' }, symbolSelect, name),
       h('div', { class: 'ticker-quote' }, price, change),
-      h('div', { class: 'ticker-meta' }, pill, statusDetail, updated),
+      h('div', { class: 'ticker-meta' }, pill, statusDetail, updated, liveBtn),
     ),
     h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Chart controls' }, intervalSeg, typeSeg, resetBtn),
     h('div', { class: 'ws-body' }, h('div', { class: 'ws-main' }, chartHost, timeline), inspector),
@@ -115,15 +118,16 @@ export function createWorkspace(): Workspace {
   const feed = new MarketFeed(chart, { api: httpMarketApi(), live });
   const recorder = new FlightRecorder();
 
-  let meta: SymbolMeta = findSymbol(DEFAULT_SYMBOL)!;
-  let interval: Interval = intervalById('1min');
+  const saved = preferences.value;
+  let meta: SymbolMeta = findSymbol(saved.symbol ?? DEFAULT_SYMBOL)!;
+  let interval: Interval = intervalById(saved.interval ?? '1min');
+  let historical: number | null = null;
   let lastPrice: number | null = null;
   let version = 0;
   let notifyFrame = 0;
   let autopsyHandler: ((time: number) => void) | null = null;
-  const volCache = new Map<number, { version: number; analysis: VolatilityAnalysis }>();
   const listeners = new Set<() => void>();
-  const memory = new VolatilityMemory();
+  const memory = new VolatilityMemory((saved.volatility ?? {}) as Partial<MemoryConfig>);
   const alerts = new VolatilityAlerts();
   let memoryKey = '';
   let memoryVersion = -1;
@@ -138,8 +142,18 @@ export function createWorkspace(): Workspace {
     }
     memoryVersion = version;
     memoryAt = Date.now();
-    memory.update(chart.getAllCandles(), memoryAt);
-    return alerts.evaluate(memory);
+    const { intervalMs: _ms, session: _session, ...settings } = memory.config;
+    preferences.update({ volatility: settings });
+    const candles = chart.getAllCandles();
+    if (historical === null) {
+      memory.update(candles, memoryAt);
+      return alerts.evaluate(memory);
+    }
+    const cutoff = historical;
+    let end = candles.length;
+    while (end > 0 && candles[end - 1].time > cutoff) end--;
+    memory.update(end === candles.length ? candles : candles.slice(0, end));
+    return [];
   };
   listeners.add(() => {
     if (version !== memoryVersion && Date.now() - memoryAt >= 500) syncMemory();
@@ -175,10 +189,14 @@ export function createWorkspace(): Workspace {
 
   const renderStatus = () => {
     const s = feed.status;
-    pill.dataset.phase = s.phase;
-    setText(pill.querySelector('.label')!, PHASE_LABEL[s.phase]);
-    pill.title = s.detail;
-    setText(statusDetail, s.detail);
+    const cursor = chart.getState().replayCursor;
+    const detail = cursor === null ? s.detail : `Showing history up to ${formatDateTime(cursor, interval.ms)}. Later candles and events are hidden.`;
+    pill.dataset.phase = cursor === null ? s.phase : 'replay';
+    setText(pill.querySelector('.label')!, cursor === null ? PHASE_LABEL[s.phase] : 'Replay');
+    pill.title = detail;
+    setText(statusDetail, detail);
+    root.classList.toggle('historical', historical !== null);
+    liveBtn.hidden = historical === null;
     const q = feed.quote;
     setText(updated, q ? `Last price ${new Date(q.time).toLocaleTimeString()} · ${relativeTime(feed.lastLiveAt ?? q.time)}` : '');
     const c = chart.getCounters();
@@ -193,6 +211,7 @@ export function createWorkspace(): Workspace {
 
   const load = () => {
     lastPrice = null;
+    preferences.update({ symbol: meta.symbol, interval: interval.id });
     syncControls();
     renderQuote(null);
     feed.load(meta, interval);
@@ -205,6 +224,7 @@ export function createWorkspace(): Workspace {
       renderStatus();
     }),
     chart.subscribe('reset', ({ meta: m, interval: iv }) => {
+      historical = null;
       recorder.begin(
         m
           ? { symbol: m.symbol, interval: iv, session: m.session ?? 'continuous', synthetic: isSyntheticSource(m.source), maxLateBuckets: DEFAULT_CONFIG.maxLateBuckets, fillGaps: DEFAULT_CONFIG.fillGaps }
@@ -217,7 +237,10 @@ export function createWorkspace(): Workspace {
       recorder.quality(q);
       notify();
     }),
-    chart.subscribe('data', notify),
+    chart.subscribe('data', (d) => {
+      if (d.reason === 'replay') renderStatus();
+      notify();
+    }),
   ];
 
   symbolSelect.addEventListener('change', () => {
@@ -227,6 +250,17 @@ export function createWorkspace(): Workspace {
       load();
     }
   });
+  const setAsOf = (time: number | null) => {
+    if (time === historical) return;
+    historical = time;
+    chart.setReplayCursor(time);
+    if (time === null) chart.resetView();
+    memoryKey = '';
+    syncMemory();
+    renderStatus();
+    notify();
+  };
+  liveBtn.addEventListener('click', () => setAsOf(null));
   intervalSeg.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-interval]');
     if (!b || b.dataset.interval === interval.id) return;
@@ -237,6 +271,7 @@ export function createWorkspace(): Workspace {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-type]');
     if (!b) return;
     chart.setChartType(b.dataset.type as ChartType);
+    preferences.update({ chartType: b.dataset.type as ChartType });
     for (const x of typeSeg.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
   });
   resetBtn.addEventListener('click', () => chart.resetView());
@@ -270,6 +305,10 @@ export function createWorkspace(): Workspace {
     }
   }, true);
 
+  if (saved.chartType === 'line') {
+    chart.setChartType('line');
+    for (const x of typeSeg.querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.type === 'line'));
+  }
   const ticker = setInterval(renderStatus, 1000);
   load();
 
@@ -283,13 +322,6 @@ export function createWorkspace(): Workspace {
     meta: () => meta,
     interval: () => interval,
     dataVersion: () => version,
-    volatility(window) {
-      const hit = volCache.get(window);
-      if (hit && hit.version === version) return hit.analysis;
-      const analysis = analyzeVolatility(chart.getAllCandles(), { window, longWindow: Math.max(window * 5, 100) });
-      volCache.set(window, { version, analysis });
-      return analysis;
-    },
     memory,
     alerts,
     syncMemory,
@@ -303,6 +335,8 @@ export function createWorkspace(): Workspace {
       load();
       return true;
     },
+    asOf: () => historical,
+    setAsOf,
     onChange(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);

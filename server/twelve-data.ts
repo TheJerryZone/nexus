@@ -1,4 +1,5 @@
 import { normalizeBars, parseTimestamp } from '../src/core/data-normalizer.ts';
+import { INTERVALS, intervalById } from '../src/core/intervals.ts';
 import type { ApiErrorPayload, HistoryPayload, QuotePayload } from '../src/data/wire.ts';
 
 export interface TwelveDataOptions {
@@ -25,19 +26,8 @@ interface CacheEntry<T> {
   readonly expires: number;
 }
 
-const INTERVAL_MS: Record<string, number> = {
-  '1min': 60_000,
-  '5min': 300_000,
-  '15min': 900_000,
-  '30min': 1_800_000,
-  '1h': 3_600_000,
-  '4h': 14_400_000,
-  '1day': 86_400_000,
-  '1week': 604_800_000,
-};
-
 export function isSupportedInterval(id: string): boolean {
-  return id in INTERVAL_MS;
+  return INTERVALS.some((i) => i.id === id);
 }
 
 function toNumber(value: unknown): number | null {
@@ -66,7 +56,7 @@ export class TwelveDataClient {
   }
 
   async history(symbol: string, interval: string, outputsize: number): Promise<HistoryPayload> {
-    const ttl = Math.min(Math.max(INTERVAL_MS[interval] / 4, 5_000), 30_000);
+    const ttl = Math.min(Math.max(intervalById(interval).ms / 4, 5_000), 30_000);
     return this.cached(`h|${symbol}|${interval}|${outputsize}`, ttl, async () => {
       const body = await this.request('time_series', { symbol, interval, outputsize: String(outputsize), timezone: 'UTC', order: 'asc' });
       const values = Array.isArray(body.values) ? (body.values as Record<string, unknown>[]) : [];
@@ -88,7 +78,7 @@ export class TwelveDataClient {
     return this.cached(`q|${symbol}`, 15_000, async () => {
       const body = await this.request('quote', { symbol, timezone: 'UTC' });
       const price = toNumber(body.close);
-      if (price === null) throw new UpstreamError(502, { error: 'Quote response did not include a price', code: 'upstream' });
+      if (price === null || price <= 0) throw new UpstreamError(502, { error: 'Quote response did not include a valid price', code: 'upstream' });
       const ts = toNumber(body.last_quote_at) ?? toNumber(body.timestamp);
       return {
         symbol,
@@ -176,7 +166,7 @@ export class TwelveDataClient {
   }
 }
 
-export function redact(text: string, secret: string | null): string {
+function redact(text: string, secret: string | null): string {
   if (!secret) return text;
   let out = text;
   for (const v of new Set([secret, encodeURIComponent(secret)])) out = out.split(v).join('***');

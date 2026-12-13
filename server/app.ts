@@ -62,7 +62,7 @@ function json(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body));
 }
 
-export function isAllowedOrigin(req: IncomingMessage, allowed: readonly string[] = []): boolean {
+function isAllowedOrigin(req: IncomingMessage, allowed: readonly string[] = []): boolean {
   const origin = req.headers.origin;
   if (!origin) return req.headers['sec-fetch-site'] !== 'cross-site';
   if (allowed.includes(origin)) return true;
@@ -73,7 +73,7 @@ export function isAllowedOrigin(req: IncomingMessage, allowed: readonly string[]
   }
 }
 
-export class ClientRateLimiter {
+class ClientRateLimiter {
   private readonly windows = new Map<string, { start: number; count: number }>();
   private readonly limit: number;
   private readonly windowMs: number;

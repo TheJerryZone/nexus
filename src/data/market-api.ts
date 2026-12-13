@@ -1,4 +1,4 @@
-import type { ApiErrorPayload, HistoryPayload, QuotePayload } from './wire.ts';
+import { parseApiError, parseHistoryPayload, parseQuotePayload, type ApiErrorPayload, type HistoryPayload, type QuotePayload } from './wire.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -18,7 +18,7 @@ export interface MarketApi {
   quote(symbol: string, signal?: AbortSignal): Promise<QuotePayload>;
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(path: string, parse: (raw: unknown) => T | null, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, { signal, headers: { accept: 'application/json' } });
@@ -32,14 +32,16 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   } catch {
     throw new ApiError(res.status, { error: `Unexpected response (${res.status})`, code: 'upstream' });
   }
-  if (!res.ok) throw new ApiError(res.status, body as ApiErrorPayload);
-  return body as T;
+  if (!res.ok) throw new ApiError(res.status, parseApiError(body) ?? { error: `Unexpected response (${res.status})`, code: 'upstream' });
+  const payload = parse(body);
+  if (payload === null) throw new ApiError(res.status, { error: 'The server returned market data in an unexpected format, so it was not used', code: 'upstream' });
+  return payload;
 }
 
 export function httpMarketApi(base = ''): MarketApi {
   return {
     history: (symbol, interval, outputsize, signal) =>
-      getJson<HistoryPayload>(`${base}/api/history?${new URLSearchParams({ symbol, interval, outputsize: String(outputsize) })}`, signal),
-    quote: (symbol, signal) => getJson<QuotePayload>(`${base}/api/quote?${new URLSearchParams({ symbol })}`, signal),
+      getJson(`${base}/api/history?${new URLSearchParams({ symbol, interval, outputsize: String(outputsize) })}`, parseHistoryPayload, signal),
+    quote: (symbol, signal) => getJson(`${base}/api/quote?${new URLSearchParams({ symbol })}`, parseQuotePayload, signal),
   };
 }
