@@ -261,7 +261,7 @@ describe('Flight Recorder histories and isolation', () => {
     box.lab = lab;
     for (let i = 0; i < 30; i++) lab.tick();
     for (const s of SCENARIOS) {
-      const run = lab.run(s.id);
+      const run = lab.run(s.id, { size: 1000 });
       let i = 0;
       while (run.phase === 'running' && i++ < 600) lab.tick();
       if (lab.link === 'disconnected') {
