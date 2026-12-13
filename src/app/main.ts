@@ -149,11 +149,11 @@ function renderMode(): void {
   const phase = ws.feed.status.phase;
   const mode = synthetic ? 'simulation' : replay ? 'replay' : phase;
   const label = synthetic ? 'SIMULATION' : replay ? 'REPLAY' : PHASE_LABEL[phase].toUpperCase();
-  for (const chip of modeChips) {
-    chip.dataset.mode = mode;
-    setText(chip, label);
-  }
-  setText(contextLine, synthetic ? `${CHAOS_META.symbol} · synthetic` : `${ws.meta().symbol} · ${ws.interval().label}`);
+  const context = synthetic ? `${CHAOS_META.symbol} · synthetic` : `${ws.meta().symbol} · ${ws.interval().label}`;
+  for (const chip of modeChips) chip.dataset.mode = mode;
+  setText(modeChips[0], label);
+  setText(modeChips[1], `${label} · ${context}`);
+  setText(contextLine, context);
 }
 
 let mounted: MountedDestination | null = null;

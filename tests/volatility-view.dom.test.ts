@@ -39,6 +39,7 @@ function fakeWorkspace() {
     alerts,
     asOf: () => null,
     setAsOf: () => undefined,
+    setQuoteHidden: () => undefined,
     syncMemory: () => {
       const k = `${meta.symbol}|${interval.id}`;
       if (k !== key) {

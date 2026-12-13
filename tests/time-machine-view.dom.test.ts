@@ -57,6 +57,7 @@ function fakeWorkspace(count = 600) {
     dataVersion: () => 1,
     asOf: () => null,
     setAsOf: () => undefined,
+    setQuoteHidden: (on: boolean) => void ws.root.classList.toggle('replay-blind', on),
     open: (symbol: string, id: string) => {
       if (!findSymbol(symbol)) return false;
       opened.push([symbol, id]);

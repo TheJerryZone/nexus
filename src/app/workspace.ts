@@ -55,6 +55,7 @@ export interface Workspace {
   open(symbol: string, intervalId: string): boolean;
   asOf(): number | null;
   setAsOf(time: number | null): void;
+  setQuoteHidden(on: boolean): void;
   onChange(handler: () => void): () => void;
   setAutopsyHandler(handler: (time: number) => void): void;
   openAutopsy(time: number): void;
@@ -122,6 +123,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
   let meta: SymbolMeta = findSymbol(saved.symbol ?? DEFAULT_SYMBOL)!;
   let interval: Interval = intervalById(saved.interval ?? '1min');
   let historical: number | null = null;
+  let quoteHidden = false;
   let lastPrice: number | null = null;
   let version = 0;
   let notifyFrame = 0;
@@ -169,6 +171,11 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
   };
 
   const renderQuote = (q: FeedQuote | null) => {
+    if (quoteHidden || historical !== null) {
+      setText(price, '');
+      setText(change, '');
+      return;
+    }
     if (!q) {
       setText(price, '—');
       setText(change, '');
@@ -198,9 +205,9 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     root.classList.toggle('historical', historical !== null);
     liveBtn.hidden = historical === null;
     const q = feed.quote;
-    setText(updated, q ? `Last price ${new Date(q.time).toLocaleTimeString()} · ${relativeTime(feed.lastLiveAt ?? q.time)}` : '');
+    setText(updated, cursor !== null ? '' : q ? `Last price ${new Date(q.time).toLocaleTimeString()} · ${relativeTime(feed.lastLiveAt ?? q.time)}` : '');
     const c = chart.getCounters();
-    setText(footer, `${meta.symbol} · ${interval.label} · ${chart.getAllCandles().length} candles · ${c.received} events · ${c.duplicates} duplicates · ${c.late} late · ${c.reconciled} reconciled · history ${relativeTime(s.lastHistoryAt)}`);
+    setText(footer, cursor !== null ? `${meta.symbol} · ${interval.label} · history up to ${formatDateTime(cursor, interval.ms)}` : `${meta.symbol} · ${interval.label} · ${chart.getAllCandles().length} candles · ${c.received} events · ${c.duplicates} duplicates · ${c.late} late · ${c.reconciled} reconciled · history ${relativeTime(s.lastHistoryAt)}`);
   };
 
   const syncControls = () => {
@@ -257,6 +264,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     if (time === null) chart.resetView();
     memoryKey = '';
     syncMemory();
+    renderQuote(feed.quote);
     renderStatus();
     notify();
   };
@@ -337,6 +345,12 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
     },
     asOf: () => historical,
     setAsOf,
+    setQuoteHidden(on) {
+      if (on === quoteHidden) return;
+      quoteHidden = on;
+      root.classList.toggle('replay-blind', on);
+      renderQuote(feed.quote);
+    },
     onChange(handler) {
       listeners.add(handler);
       return () => listeners.delete(handler);
@@ -345,6 +359,7 @@ export function createWorkspace(preferences: Preferences = new Preferences()): W
       autopsyHandler = handler;
     },
     openAutopsy(time) {
+      if (historical !== null && time > historical) return;
       autopsyHandler?.(time);
     },
     destroy() {

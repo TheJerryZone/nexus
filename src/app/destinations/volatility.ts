@@ -460,11 +460,13 @@ export const volatilityDestination: WorkspaceDestination = {
     const rowMemory = (row: CompareRow): VolatilityMemory | null => {
       if (row.status !== 'ready') return null;
       const c = m.config;
-      const key = `${c.measure}|${c.window}|${c.lowPct}|${c.highPct}|${c.extremePct}|${c.lookback}|${c.smoothing}|${c.minDuration}|${c.hysteresis}|${c.rateSpan}|${c.rateThreshold}`;
+      const at = ws.asOf();
+      const key = `${c.measure}|${c.window}|${c.lowPct}|${c.highPct}|${c.extremePct}|${c.lookback}|${c.smoothing}|${c.minDuration}|${c.hysteresis}|${c.rateSpan}|${c.rateThreshold}|${at}`;
       if (!row.memory || row.memoryKey !== key) {
         const meta = findSymbol(row.symbol);
         row.memory = new VolatilityMemory({ ...c, intervalMs: intervalById(row.intervalId).ms, session: meta?.session ?? 'continuous' });
-        row.memory.update(row.bars, row.fetchedAt);
+        if (at === null) row.memory.update(row.bars, row.fetchedAt);
+        else row.memory.update(row.bars.filter((b) => b.time <= at));
         row.memoryKey = key;
       }
       return row.memory;

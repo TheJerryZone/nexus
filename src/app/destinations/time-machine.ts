@@ -851,7 +851,7 @@ export const timeMachineDestination: WorkspaceDestination = {
         if (document.activeElement !== dateInput && cur) dateInput.value = toLocalInput(cur.time);
       }
       ws.root.classList.toggle('replaying', s.active);
-      ws.root.classList.toggle('replay-blind', s.active && !revealFuture);
+      ws.setQuoteHidden(s.active && !revealFuture);
       for (const b of tabSeg.querySelectorAll<HTMLButtonElement>('button')) {
         const on = b.dataset.tab === tab;
         b.setAttribute('aria-selected', String(on));
@@ -989,7 +989,8 @@ export const timeMachineDestination: WorkspaceDestination = {
         replay.destroy();
         memory.clear();
         ws.chart.setOverlays({ compare: null, regions: [] });
-        ws.root.classList.remove('replaying', 'replay-blind');
+        ws.root.classList.remove('replaying');
+        ws.setQuoteHidden(false);
       },
     };
   },

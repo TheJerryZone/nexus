@@ -696,3 +696,4 @@ button.tab-link { border: 0; background: none; font-family: inherit; cursor: poi
 .status-pill[data-phase='replay'] { color: #c084fc; border-color: rgba(192, 132, 252, 0.5); }
 .status-pill[data-phase='replay'] .dot { background: #c084fc; }
 .ticker-meta .btn-live { width: auto; margin-top: 6px; }
+.topbar .mode-chip { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
